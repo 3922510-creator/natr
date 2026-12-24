@@ -1,0 +1,313 @@
+name: Build and Push Images
+run-name: Release ${{ inputs.component || 'tag' }} ${{ inputs.version || github.ref_name }}
+
+on:
+  push:
+    tags:
+      - '[0-9]*'
+      - 'frontend-[0-9]*'
+      - 'backend-[0-9]*'
+      - 'agent-[0-9]*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '数字版本号。同版前端更新请填写当前完整版本，例如 1.0.3'
+        required: true
+        type: string
+      component:
+        description: 'frontend-refresh 只更新当前完整版本的前端及前端 latest'
+        type: choice
+        required: true
+        default: full
+        options: [full, frontend-refresh, frontend, backend, agent]
+      archive_frontend_digest:
+        description: '完整发布前需保留的同号旧前端镜像摘要（可选，sha256:…）'
+        required: false
+        type: string
+
+concurrency:
+  group: flzx-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  check-version:
+    name: Resolve release and check version
+    if: github.event.deleted != true
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      component: ${{ steps.plan.outputs.component }}
+      tag: ${{ steps.plan.outputs.tag }}
+      owner: ${{ steps.plan.outputs.owner }}
+      baseline: ${{ steps.plan.outputs.baseline }}
+      install_sha: ${{ steps.plan.outputs.install_sha }}
+      refresh: ${{ steps.plan.outputs.refresh }}
+      release_id: ${{ steps.plan.outputs.release_id }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Resolve release scope and validate version
+        id: plan
+        env:
+          VERSION: ${{ inputs.version }}
+          COMPONENT: ${{ inputs.component || 'full' }}
+          ARCHIVE_FRONTEND_DIGEST: ${{ inputs.archive_frontend_digest }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node --test .github/scripts/release.test.mjs
+          node .github/scripts/release.mjs plan
+
+  build-agent:
+    name: Build Agent binaries and pinned installer
+    needs: check-version
+    if: needs.check-version.outputs.component == 'full' || needs.check-version.outputs.component == 'agent'
+    runs-on: ubuntu-latest
+    outputs:
+      install_sha: ${{ steps.bundle.outputs.install_sha }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.5'
+          cache-dependency-path: go-agent/go.sum
+      - name: Build both architectures
+        working-directory: go-agent
+        env:
+          VERSION: ${{ needs.check-version.outputs.version }}
+        run: |
+          mkdir -p ../artifacts
+          for arch in amd64 arm64; do
+            CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -ldflags="-s -w -X main.version=$VERSION" -o "../artifacts/flzx-agent-$arch" .
+          done
+      - name: Generate and verify the release installer
+        id: bundle
+        env:
+          TAG: ${{ needs.check-version.outputs.tag }}
+        run: bash .github/scripts/agent-bundle.sh "$TAG" "$GITHUB_REPOSITORY" artifacts
+      - uses: actions/upload-artifact@v6
+        with:
+          name: agent-bundle
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 1
+
+  build-agent-image:
+    name: Build and scan Agent image
+    needs: [check-version, build-agent]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.candidate.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        with:
+          name: agent-bundle
+          path: artifacts/
+      - name: Use the exact binaries distributed in the release
+        run: |
+          (cd artifacts && sha256sum -c flzx-agent-amd64.sha256 flzx-agent-arm64.sha256)
+          cp artifacts/flzx-agent-{amd64,arm64} go-agent/docker/
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: candidate
+        env:
+          IMAGE: ${{ env.REGISTRY }}/${{ needs.check-version.outputs.owner }}/flzx-agent
+          VERSION: ${{ needs.check-version.outputs.version }}
+        run: |
+          bash .github/scripts/build-candidate.sh "$IMAGE" \
+            --build-arg VERSION="$VERSION" \
+            --label org.opencontainers.image.source="https://github.com/$GITHUB_REPOSITORY" \
+            ./go-agent/docker
+
+  build-vite:
+    name: Build and scan frontend image
+    needs: check-version
+    if: needs.check-version.outputs.component == 'full' || needs.check-version.outputs.component == 'frontend'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.candidate.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Audit frontend dependencies
+        working-directory: vite-frontend
+        run: |
+          npm install -g pnpm@10.28.1
+          pnpm audit --prod --audit-level=high
+          pnpm audit --dev --audit-level=high
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: candidate
+        env:
+          IMAGE: ${{ env.REGISTRY }}/${{ needs.check-version.outputs.owner }}/flzx-panel-frontend
+          VERSION: ${{ needs.check-version.outputs.version }}
+        run: |
+          {
+            echo "VITE_GITHUB_REPO=https://github.com/$GITHUB_REPOSITORY"
+            echo "VITE_APP_VERSION=$VERSION"
+            echo "VITE_DEMO=false"
+          } > vite-frontend/.env.production
+          bash .github/scripts/build-candidate.sh "$IMAGE" \
+            --label org.opencontainers.image.revision="$GITHUB_SHA" ./vite-frontend
+
+  build-go-backend:
+    name: Build and scan backend image
+    needs: [check-version, build-agent]
+    # Standalone backend builds pin an already published installer. The Agent
+    # job is intentionally skipped and must not suppress this job.
+    if: >-
+      !cancelled() && needs.check-version.result == 'success' &&
+      ((needs.check-version.outputs.component == 'backend' && needs.build-agent.result == 'skipped') ||
+       (needs.check-version.outputs.component == 'full' && needs.build-agent.result == 'success'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.candidate.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: candidate
+        env:
+          IMAGE: ${{ env.REGISTRY }}/${{ needs.check-version.outputs.owner }}/flzx-panel-backend
+          AGENT_RELEASE: ${{ needs.check-version.outputs.baseline || needs.check-version.outputs.tag }}
+          INSTALL_SHA: ${{ needs.check-version.outputs.install_sha || needs.build-agent.outputs.install_sha }}
+        run: |
+          [[ "$INSTALL_SHA" =~ ^[0-9a-f]{64}$ && -n "$AGENT_RELEASE" ]]
+          bash .github/scripts/build-candidate.sh "$IMAGE" \
+            --build-arg GITHUB_REPO="$GITHUB_REPOSITORY" \
+            --build-arg AGENT_RELEASE="$AGENT_RELEASE" \
+            --build-arg INSTALL_SCRIPT_SHA256="$INSTALL_SHA" \
+            -f go-backend/Dockerfile .
+
+  publish-images:
+    name: Promote verified image indexes
+    needs: [check-version, build-agent-image, build-vite, build-go-backend]
+    if: >-
+      !cancelled() && needs.check-version.result == 'success' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      previous: ${{ steps.promote.outputs.previous }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Require all selected digests before tagging
+        id: promote
+        env:
+          REFRESH: ${{ needs.check-version.outputs.refresh }}
+          RELEASE_ID: ${{ needs.check-version.outputs.release_id }}
+          GH_TOKEN: ${{ github.token }}
+          COMPONENT: ${{ needs.check-version.outputs.component }}
+          VERSION: ${{ needs.check-version.outputs.version }}
+          ARCHIVE_FRONTEND_DIGEST: ${{ inputs.archive_frontend_digest }}
+          BACKEND: ${{ needs.build-go-backend.outputs.digest }}
+          FRONTEND: ${{ needs.build-vite.outputs.digest }}
+          AGENT: ${{ needs.build-agent-image.outputs.digest }}
+        run: node .github/scripts/release.mjs publish
+
+  create-release:
+    name: Publish GitHub release
+    needs: [check-version, build-agent, build-vite, publish-images]
+    if: >-
+      !cancelled() && needs.check-version.result == 'success' && needs.publish-images.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      COMPONENT: ${{ needs.check-version.outputs.component }}
+      VERSION: ${{ needs.check-version.outputs.version }}
+      TAG: ${{ needs.check-version.outputs.tag }}
+      BASELINE: ${{ needs.check-version.outputs.baseline }}
+      PREFIX: ghcr.io/${{ needs.check-version.outputs.owner }}
+      INSTALL_SHA: ${{ needs.build-agent.outputs.install_sha }}
+      REFRESH: ${{ needs.check-version.outputs.refresh }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v7
+        if: env.COMPONENT == 'agent' || env.COMPONENT == 'full'
+        with:
+          name: agent-bundle
+          path: artifacts/
+      - name: Verify Agent release assets
+        if: env.COMPONENT == 'agent' || env.COMPONENT == 'full'
+        working-directory: artifacts
+        run: |
+          sha256sum -c flzx-agent-amd64.sha256 flzx-agent-arm64.sha256 install.sh.sha256
+          echo "$INSTALL_SHA  install.sh" | sha256sum -c -
+          bash -n install.sh
+      - name: Pin panel images and validate Compose
+        if: env.COMPONENT != 'agent' && env.REFRESH != 'true'
+        run: |
+          mkdir -p artifacts
+          node .github/scripts/release.mjs compose
+          JWT_SECRET=placeholder docker compose -f artifacts/docker-compose-v4.yml config --images
+      - name: Update frontend notes on the existing release
+        if: env.REFRESH == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ needs.check-version.outputs.release_id }}
+          PREVIOUS: ${{ needs.publish-images.outputs.previous }}
+          FRONTEND: ${{ needs.build-vite.outputs.digest }}
+        run: node .github/scripts/release.mjs refresh-notes
+      - name: Publish release with its assets
+        if: env.REFRESH != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash .github/scripts/release-notes.sh "$VERSION" "$GITHUB_REPOSITORY" "$PREFIX" "$GITHUB_SHA" "$COMPONENT" > release-notes.md
+          latest=false
+          if [[ "$COMPONENT" == full ]]; then latest=true; fi
+          gh release create "$TAG" artifacts/* --target "$GITHUB_SHA" --latest="$latest" \
+            --title "Release $TAG" --notes-file release-notes.md --repo "$GITHUB_REPOSITORY"

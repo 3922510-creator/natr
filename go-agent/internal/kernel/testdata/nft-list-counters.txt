@@ -1,0 +1,20 @@
+table inet flzx_kernel {
+	counter in_1_tcp {
+		packets 0 bytes 0
+	}
+	counter out_1_tcp {
+		packets 0 bytes 0
+	}
+	counter in_1_udp {
+		packets 0 bytes 0
+	}
+	counter out_1_udp {
+		packets 0 bytes 0
+	}
+	counter in_2_udp {
+		packets 3 bytes 102
+	}
+	counter out_2_udp {
+		packets 0 bytes 0
+	}
+}

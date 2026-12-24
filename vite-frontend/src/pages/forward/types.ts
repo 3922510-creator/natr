@@ -1,0 +1,111 @@
+import type { BatchOperationFailure, PortRange } from "@/api/types";
+
+/** Shapes used by the forward page. */
+export interface Forward {
+  id: number;
+  relayNodeId?: number;
+  name: string;
+  tunnelId: number;
+  tunnelName: string;
+  tunnelTrafficRatio?: number;
+  inIp: string;
+  listenIp?: string;
+  inPort: number;
+  remoteAddr: string;
+  interfaceName?: string;
+  strategy: string;
+  status: number;
+  inFlow: number;
+  outFlow: number;
+  rawInFlow?: number;
+  rawOutFlow?: number;
+  serviceRunning: boolean;
+  createdTime: string;
+  updatedTime?: number;
+  userName?: string;
+  userId?: number;
+  inx?: number;
+  proxyProtocol?: number;
+  proxyProtocolReceive?: number;
+  proxyProtocolSend?: number;
+}
+
+export interface Tunnel {
+  id: number;
+  name: string;
+  type?: number;
+  inIp?: string;
+  inNodeId?: Array<{ nodeId: number }>;
+  inNodePortSta?: number;
+  inNodePortEnd?: number;
+  portRanges?: PortRange[];
+  portRangeMin?: number;
+  portRangeMax?: number;
+  /** Listen IP choices, from the user tunnel list (normal users). */
+  inIps?: string[];
+  /** Number of entry servers, from the user tunnel list (normal users). */
+  inNodeNum?: number;
+}
+
+export interface Node {
+  id: number;
+  name?: string;
+  serverIp?: string;
+  serverIpV4?: string;
+  serverIpV6?: string;
+  extraIPs?: string;
+}
+
+export interface ForwardForm {
+  relayNodeId?: number;
+  id?: number;
+  userId?: number;
+  name: string;
+  tunnelId: number | null;
+  inPort: number | null;
+  inIp: string;
+  remoteAddr: string;
+  interfaceName?: string;
+  strategy: string;
+  proxyProtocol?: number;
+  proxyProtocolReceive?: number;
+  proxyProtocolSend?: number;
+}
+
+export interface ForwardUserGroup {
+  userId: number;
+  userName: string;
+  tunnels: ForwardTunnelGroup[];
+}
+
+export interface ForwardTunnelGroup {
+  tunnelKey: string;
+  tunnelName: string;
+  tunnelTrafficRatio?: number;
+  items: Forward[];
+}
+
+export interface BatchProgressState {
+  active: boolean;
+  label: string;
+  percent: number;
+}
+
+export interface BatchResultModalState {
+  failures: BatchOperationFailure[];
+  open: boolean;
+  summary: string;
+  title: string;
+}
+
+export const EMPTY_BATCH_RESULT_MODAL_STATE: BatchResultModalState = {
+  failures: [],
+  open: false,
+  summary: "",
+  title: "",
+};
+
+export type ForwardGroupOrderMap = Record<string, string[]>;
+export type ForwardGroupCollapsedMap = Record<string, boolean>;
+
+export type ImportFormat = "flzx" | "ny";

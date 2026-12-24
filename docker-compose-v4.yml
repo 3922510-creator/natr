@@ -1,0 +1,70 @@
+services:
+  backend:
+    image: ghcr.io/shanyang242/flzx-panel-backend:${FLZX_BACKEND_VERSION:-${FLZX_VERSION:-latest}}
+    container_name: ${PANEL_BACKEND_CONTAINER:-flzx-panel-backend}
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "3"
+    environment:
+      DB_TYPE: ${DB_TYPE:-sqlite}
+      DB_PATH: /app/data/flzx.db
+      DATABASE_URL: ${DATABASE_URL:-}
+      JWT_SECRET: ${JWT_SECRET}
+      FLZX_TRUSTED_PROXIES: ${FLZX_TRUSTED_PROXIES:-172.28.0.3}
+      FLZX_ALLOWED_ORIGINS: ${FLZX_ALLOWED_ORIGINS:-}
+      SERVER_ADDR: :6365
+      TZ: Asia/Shanghai
+      FLZX_VERSION: ${FLZX_BACKEND_VERSION:-${FLZX_VERSION:-dev}}
+      # Empty values use the Agent release and installer digest pinned in the backend image.
+      FLZX_AGENT_VERSION: ${FLZX_AGENT_VERSION:-}
+      FLZX_INSTALL_SCRIPT_SHA256: ${FLZX_INSTALL_SCRIPT_SHA256:-}
+      FLZX_INIT_ADMIN_USER: ${FLZX_INIT_ADMIN_USER:-}
+      FLZX_INIT_ADMIN_PASSWORD: ${FLZX_INIT_ADMIN_PASSWORD:-}
+    ports:
+      - "${BACKEND_PORT:-127.0.0.1:6365}:6365"
+    volumes:
+      - sqlite_data:/app/data
+    networks:
+      - flzx-network
+    stop_grace_period: 30s
+    stop_signal: SIGTERM
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:6365/flow/test"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  frontend:
+    image: ghcr.io/shanyang242/flzx-panel-frontend:${FLZX_FRONTEND_VERSION:-${FLZX_VERSION:-latest}}
+    container_name: ${PANEL_FRONTEND_CONTAINER:-flzx-panel-frontend}
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "3"
+    ports:
+      - "${FRONTEND_PORT:-127.0.0.1:8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      flzx-network:
+        ipv4_address: 172.28.0.3
+
+volumes:
+  sqlite_data:
+    name: ${FLZX_SQLITE_VOLUME:-flzx_sqlite_data}
+    driver: local
+
+networks:
+  flzx-network:
+    name: ${FLZX_NETWORK:-flzx-network}
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16

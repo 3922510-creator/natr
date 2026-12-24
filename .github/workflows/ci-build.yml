@@ -1,0 +1,230 @@
+name: CI Build Check
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: ['**']
+
+jobs:
+  release-check:
+    name: Check release modes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Test version selection, asset packaging and release notes
+        run: node --test .github/scripts/release.test.mjs
+      - name: Verify Compose compatibility and overrides
+        env:
+          JWT_SECRET: placeholder
+          FLZX_VERSION: 1.0.3
+        run: |
+          compose() { docker compose -f docker-compose-v4.yml config --images | sort; }
+          diff -u <(printf '%s\n' ghcr.io/shanyang242/flzx-panel-{backend,frontend}:1.0.3) <(compose)
+          export FLZX_FRONTEND_VERSION=1.0.4
+          diff -u <(printf '%s\n' ghcr.io/shanyang242/flzx-panel-backend:1.0.3 ghcr.io/shanyang242/flzx-panel-frontend:1.0.4) <(compose)
+          export FLZX_BACKEND_VERSION=1.0.5
+          export FLZX_AGENT_VERSION=agent-1.0.6
+          docker compose -f docker-compose-v4.yml config --format json | jq -e '
+            .services.frontend.image == "ghcr.io/shanyang242/flzx-panel-frontend:1.0.4" and
+            .services.backend.image == "ghcr.io/shanyang242/flzx-panel-backend:1.0.5" and
+            .services.backend.environment.FLZX_VERSION == "1.0.5" and
+            .services.backend.environment.FLZX_AGENT_VERSION == "agent-1.0.6"'
+
+  frontend:
+    name: Build Frontend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: vite-frontend
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      - name: Install pnpm
+        run: npm install -g pnpm@10.28.1
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm exec eslint .
+
+      - name: Dependency audit (production, high+)
+        run: pnpm audit --prod --audit-level=high
+
+      - name: Dependency audit (development, high+)
+        run: pnpm audit --dev --audit-level=high
+
+      - name: Test
+        run: |
+          shopt -s globstar nullglob
+          test_files=(src/pages/forward/**/*.test.ts src/pages/forward/**/*.test.js src/pages/forward/**/*.test.mjs src/utils/**/*.test.ts)
+          test ${#test_files[@]} -gt 0
+          node --experimental-strip-types --test "${test_files[@]}" scripts/nginx-csp.test.mjs
+
+      - name: Build
+        run: pnpm run build
+
+      # The online demo answers the API from a recording: fail when a page
+      # breaks or asks for something that was never recorded.
+      - name: Check online demo
+        run: |
+          VITE_DEMO=true VITE_BASE=/flzx/demo/ pnpm exec vite build --outDir dist-demo
+          node scripts/demo/check.mjs dist-demo
+
+  backend:
+    name: Build and Test Go Backend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: go-backend
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Setup Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.5'
+          cache-dependency-path: go-backend/go.sum
+
+      - name: Download dependencies
+        run: go mod download
+
+      - name: Check formatting
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; echo "run gofmt -w on the files above"; exit 1; }
+
+      - name: Build
+        run: go build -v ./...
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test -count=1 ./...
+
+      - name: Vulnerability scan (govulncheck)
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+  # Local AMD64 smoke test. Release builds verify both platform digests.
+  backend-image:
+    name: Panel Docker Images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build backend image
+        run: |
+          docker buildx build \
+            --pull \
+            --platform linux/amd64 \
+            --cache-from type=gha,scope=backend-image \
+            --cache-to type=gha,mode=max,scope=backend-image \
+            --load \
+            -t flzx-backend-ci \
+            -f go-backend/Dockerfile \
+            .
+
+      - name: Check backend health endpoint
+        run: |
+          docker network create flzx-ci
+          docker run -d --network flzx-ci --network-alias backend --name flzx-backend-ci -p 127.0.0.1:6365:6365 -e JWT_SECRET=ci-secret flzx-backend-ci
+          ready=0
+          for i in $(seq 1 30); do
+            if [ "$(curl -fsS http://127.0.0.1:6365/flow/test 2>/dev/null || true)" = "test" ]; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" != "1" ]; then
+            echo "backend did not become ready on /flow/test"; exit 1
+          fi
+          echo "ok: /flow/test responded with test"
+          docker exec flzx-backend-ci sh -c 'wget --no-verbose --tries=1 --spider http://localhost:6365/flow/test'
+          docker exec flzx-backend-ci wget -q --spider http://127.0.0.1:6365/flow/test
+          if docker exec flzx-backend-ci wget --no-verbose --tries=1 --spider http://127.0.0.1:1/flow/test; then
+            echo "health probe returned success for a closed port"
+            exit 1
+          fi
+
+      - name: Build and check Nginx with the panel
+        id: panel-frontend
+        run: |
+          docker buildx build --pull --platform linux/amd64 --load -t flzx-frontend-ci ./vite-frontend
+          docker run --rm --network flzx-ci flzx-frontend-ci nginx -t
+          docker run -d --network flzx-ci --name flzx-frontend-ci -p 127.0.0.1:8080:80 flzx-frontend-ci
+          curl --retry 5 --retry-connrefused -fsS -D headers.txt http://127.0.0.1:8080/ -o index.html
+          grep -qi '^content-security-policy:' headers.txt
+          grep -q 'id="root"' index.html
+          test "$(curl -fsS http://127.0.0.1:8080/flow/test)" = test
+
+      - name: Scan backend runtime image
+        run: bash .github/scripts/scan-image.sh docker:flzx-backend-ci linux/amd64
+
+      - name: Scan frontend runtime image
+        if: ${{ !cancelled() && steps.panel-frontend.outcome == 'success' }}
+        run: bash .github/scripts/scan-image.sh docker:flzx-frontend-ci linux/amd64
+
+      - name: Panel log
+        if: always()
+        run: docker logs flzx-backend-ci 2>&1 | tail -50 || true
+
+  agent:
+    name: Build Agent
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: go-agent
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Setup Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.5'
+          cache-dependency-path: go-agent/go.sum
+
+      - name: Download dependencies
+        run: go mod download
+
+      - name: Check formatting
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; echo "run gofmt -w on the files above"; exit 1; }
+
+      - name: Build
+        run: go build -v .
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test agent
+        run: |
+          go test -v -count=1 ./...
+          bash ../tests/agent-install-rollback.sh
+
+      - name: Vulnerability scan (govulncheck)
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+      - name: Verify and scan the Agent runtime image
+        run: |
+          CGO_ENABLED=0 go build -o docker/flzx-agent-amd64 .
+          docker build --pull -t flzx-agent-ci ./docker
+          docker run --rm --network none --entrypoint /bin/sh flzx-agent-ci -ec '
+            for role in flzx-agent flzx-realm flzx-meter; do test "$(id -u "$role")" -ne 0; done
+            nft --version
+            /usr/local/share/flzx-agent/realm -v
+            test -x /usr/local/bin/flzx-agent
+            sh -n /usr/local/bin/flzx-agent-entrypoint
+          '
+          sh docker/check-isolation.sh flzx-agent-ci
+          bash ../.github/scripts/scan-image.sh docker:flzx-agent-ci linux/amd64
