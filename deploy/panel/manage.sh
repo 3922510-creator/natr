@@ -2,16 +2,16 @@
 set -euo pipefail
 umask 077
 
-version=0.1.2
+version=0.1.3
 repo=3922510-creator/natr
 self=${BASH_SOURCE[0]}
 fail() { printf '%s\n' "$*" >&2; exit 1; }
-usage() { printf '%s\n' '用法：bash manage.sh [install|uninstall]（省略参数打开菜单）'; }
+usage() { printf '%s\n' '用法：bash manage.sh [install|uninstall|menu]（省略参数直接安装）'; }
 
 (( $# <= 1 )) || { usage >&2; exit 2; }
-case ${1:-menu} in
+case ${1:-install} in
   --help|-h) usage; exit 0 ;;
-  menu|install|uninstall) action=${1:-menu} ;;
+  menu|install|uninstall) action=${1:-install} ;;
   *) usage >&2; exit 2 ;;
 esac
 { exec {tty}<>/dev/tty; } 2>/dev/null || fail '请在交互式 SSH 终端执行（远程传入命令时使用 ssh -t）。'
@@ -33,15 +33,13 @@ if [[ $action == install ]]; then
     aarch64) arch=arm64 ;;
     *) fail '仅支持 AMD64 / ARM64。' ;;
   esac
-  for cmd in curl sha256sum tar caddy; do command -v "$cmd" >/dev/null || fail "缺少依赖：$cmd"; done
+  for cmd in curl sha256sum tar; do command -v "$cmd" >/dev/null || fail "缺少依赖：$cmd"; done
   printf '请输入面板域名（不带协议、端口或路径）：' >&"$tty"
   IFS= read -r host <&"$tty" || exit 1
   host=${host,,}
   label='[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?'
   [[ ${#host} -le 253 && $host =~ ^($label\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$ ]] || fail '域名格式有误。'
-  printf '确认在此机器新装 NATR %s（%s）？输入 y 继续：' "$version" "$host" >&"$tty"
-  IFS= read -r confirm <&"$tty" || exit 1
-  [[ $confirm == y ]] || { echo '已取消。'; exit 0; }
+  printf '正在为 %s 安装 NATR %s 和 Caddy HTTPS 入口。\n' "$host" "$version"
   asset="natr-panel-${version}-linux-${arch}.tar.gz"
   base="https://github.com/$repo/releases/download/$version"
   work=$(mktemp -d)
@@ -55,9 +53,9 @@ if [[ $action == install ]]; then
   tar -xzf "$asset"
   bash ./installer/install.sh --check ./bundle
   if ((EUID == 0)); then
-    bash ./installer/install.sh ./bundle "$host"
+    bash ./installer/install.sh --with-caddy ./bundle "$host"
   else
-    sudo bash ./installer/install.sh ./bundle "$host" <&"$tty"
+    sudo bash ./installer/install.sh --with-caddy ./bundle "$host" <&"$tty"
   fi
   exit 0
 fi
