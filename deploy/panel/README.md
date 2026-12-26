@@ -32,6 +32,14 @@ sudo bash deploy/panel/install.sh /path/to/natr-panel-bundle panel.example.com
 
 这套脚本只管**面板新装**，不迁移已有数据、不升级线上实例，也不安装或替换 Agent。旧 FLZX 不会自动切换为 NATR。面板内安装命令默认使用 NATR 仓库；私有仓库建议按[自托管 Agent](../agent/README.md)配置固定版本、安装脚本摘要和下载地址。
 
+## SSH 管理菜单
+
+新版安装完成后，在 SSH 输入 `natr`（或 `sudo natr`）打开菜单：安装、更新、卸载、修改管理员账号和密码、管理 Caddy 域名。也可直接执行 `natr update`、`natr uninstall`、`natr reset-admin` 或 `natr domain`。
+
+- **更新**：下载最新正式发布的同架构包并校验，备份 SQLite 后更新前后端。面板会短暂重启，Agent 不重启。旧安装可先下载最新版面板包，在解压目录执行 `sudo bash installer/manage.sh update`；成功后会装上 `natr` 命令。更新需要 `sqlite3`。
+- **修改凭据**：仅修改标准 SQLite 安装的初始管理员。账号留空则保留，密码输入不回显，已登录会话会失效，不会关闭两步验证。
+- **管理域名**：只管理用 `/etc/natr/Caddyfile` 接入 Caddy 的标准单域名站点。先把新域名解析到服务器；脚本验证 HTTPS 后更新面板允许的来源。节点若仍使用旧域名连接，须另行修改节点地址；不要给依赖旧域名的节点直接切换域名。
+
 ## 卸载与恢复
 
 根 [README](../../README.md#快速部署) 提供卸载命令。卸载会停用原生 `natr.service`，将程序和服务单元留在提示的 `/opt/.natr-uninstalled.*` 恢复点，保留 `/etc/natr`、`/var/lib/natr`、Caddy 配置及所有 Agent。面板停用后，原来的 Caddy 入口不会自动关闭；按需手动调整。

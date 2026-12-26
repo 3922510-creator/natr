@@ -57,6 +57,7 @@ if ((with_caddy)); then
   need_caddy=0
   command -v ss >/dev/null || packages+=(iproute2)
   command -v openssl >/dev/null || packages+=(openssl)
+  command -v sqlite3 >/dev/null || packages+=(sqlite3)
   command -v caddy >/dev/null || need_caddy=1
   if ((${#packages[@]} || need_caddy)); then
     distro=$(awk -F= '$1 == "ID" {gsub(/"/, "", $2); print $2; exit}' /etc/os-release)
@@ -102,6 +103,12 @@ for ((i=0; i<15; i++)); do
 done
 ((i < 15)) || fail '面板未通过健康检查。安装文件已保留，请查看 journalctl -u natr.service。'
 creds=/var/lib/natr/initial-admin-credentials.txt
+if [[ -f $dir/manage.sh && ! -e /usr/local/bin/natr && ! -L /usr/local/bin/natr ]]; then
+  install -m 0755 -- "$dir/manage.sh" /usr/local/bin/natr
+  installed_version=$(sed -nE 's/^version=([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' "$dir/manage.sh")
+  [[ -z $installed_version ]] || printf '%s\n' "$installed_version" > /opt/natr/version
+  echo '在 SSH 终端输入 natr 可打开管理菜单。'
+fi
 if ((!with_caddy)); then
   printf '%s\n' '本机面板健康检查通过。将 /etc/natr/Caddyfile 导入 Caddy 后才会对外开放。' \
     "首次登录信息在 $creds，登录后立即更换。"

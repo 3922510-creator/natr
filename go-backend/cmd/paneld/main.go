@@ -19,6 +19,15 @@ import (
 
 func main() {
 	cfg := config.FromEnv()
+	if len(os.Args) > 1 && os.Args[1] == "reset-admin" {
+		if len(os.Args) != 2 || cfg.DBType != "sqlite" {
+			log.Fatal("reset-admin requires the native SQLite panel and credentials on stdin")
+		}
+		if err := resetAdmin(cfg.DBPath, os.Stdin); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	if len(os.Args) > 1 && os.Args[1] == "login-stats" {
 		if err := loginStats(cfg.DBPath, os.Args[2:], os.Stdout); err != nil {
 			log.Fatal(err)

@@ -2,6 +2,10 @@
 
 NATR 的发布文件见 [GitHub Releases](https://github.com/3922510-creator/natr/releases)。
 
+## 0.1.4
+
+- 原生面板新增 SSH `natr` 管理菜单，可安装、校验并更新安装包、保留数据卸载、修改初始管理员凭据及切换受管理的 Caddy 域名。
+
 ## 0.1.3
 
 - 面板一键新装只需输入域名；自动安装缺少的 Caddy、接入 HTTPS，并在终端显示登录地址和初始凭据。保留单独的卸载命令。
