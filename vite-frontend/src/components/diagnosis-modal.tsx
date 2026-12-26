@@ -106,17 +106,18 @@ function DirectDiagnosisRow({
   const target = result.targetPort
     ? `${host.includes(":") && !host.startsWith("[") ? `[${host}]` : host}:${result.targetPort}`
     : host;
-  const nodeName =
-    result.nodeName !== `node_${result.nodeId}` ? result.nodeName : undefined;
+  const ingress = targetLabel === "目标"
+    ? result.displayIngress || "未取得入口地址"
+    : result.nodeName !== `node_${result.nodeId}` ? result.nodeName : undefined;
 
   return (
     <li className="px-2 py-2 sm:px-3">
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(4.5rem,1fr)_minmax(0,1fr)] items-start">
         <div className="min-w-0">
           <div className={topologyNode}>入口</div>
-          {nodeName && (
+          {ingress && (
             <p className="mt-1 text-center text-xs text-default-500 [overflow-wrap:anywhere]">
-              {nodeName}
+              {ingress}
             </p>
           )}
         </div>
@@ -318,6 +319,11 @@ export function SharedDiagnosisModal({
                   <p className="text-xs text-default-500">
                     {hasTopology ? "分段 TCP 握手延迟" : "TCP 握手延迟"}
                   </p>
+                  {!hasTopology && directTargetLabel === "目标" && results.some((item) => !item.hopKind && item.fromChainType === 1 && item.targetIp) && (
+                    <p className="text-xs text-default-500">
+                      由入口节点直连目标，不验证入口端口是否可从公网访问。
+                    </p>
+                  )}
                   {hasTopology && (
                     <DiagnosisTopology
                       destinations={destinations}

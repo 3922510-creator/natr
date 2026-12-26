@@ -261,10 +261,6 @@ func (h *Handler) prepareForwardDiagnosis(forward *forwardRecord) (string, []dia
 		return forward.Name, items, err
 	}
 
-	if _, err := h.getTunnelRecord(forward.TunnelID); err != nil {
-		return "", nil, err
-	}
-
 	chainRows, err := h.listChainNodesForTunnel(forward.TunnelID)
 	if err != nil {
 		return "", nil, err
@@ -274,22 +270,41 @@ func (h *Handler) prepareForwardDiagnosis(forward *forwardRecord) (string, []dia
 		return "", nil, newDiagnosisClientError("隧道配置不完整")
 	}
 
-	workItems := make([]diagnosisWorkItem, 0, len(inNodes)*len(targets))
-	for _, inNode := range inNodes {
+	// Use the assigned listeners when present. Older records without a port
+	// plan still support a node-to-target check, but have no listener to show.
+	addresses, err := h.repo.DiagnosisIngressAddresses(forward.TunnelID, ports)
+	if err != nil {
+		return "", nil, err
+	}
+	entryIDs := make([]int64, 0, len(ports))
+	for _, entry := range ports {
+		if !entry.Relay && entry.NodeID > 0 && entry.Port > 0 {
+			entryIDs = append(entryIDs, entry.NodeID)
+		}
+	}
+	if len(ports) == 0 {
+		for _, entry := range inNodes {
+			entryIDs = append(entryIDs, entry.NodeID)
+		}
+	}
+	workItems := make([]diagnosisWorkItem, 0, len(entryIDs)*len(targets))
+	for _, entryID := range entryIDs {
 		for _, target := range targets {
-			description := fmt.Sprintf("入口(%s)->目标(%s)", inNode.NodeName, target.Address)
 			workItems = append(workItems, diagnosisWorkItem{
-				fromNodeID:  inNode.NodeID,
+				fromNodeID:  entryID,
 				targetIP:    target.IP,
 				targetPort:  target.Port,
-				description: description,
+				description: fmt.Sprintf("入口 → 目标(%s)", target.Address),
 				metadata: map[string]interface{}{
-					"fromChainType": 1,
+					"fromChainType":  1,
+					"displayIngress": addresses[entryID],
 				},
 			})
 		}
 	}
-
+	if len(workItems) == 0 {
+		return "", nil, newDiagnosisClientError("这条转发没有已分配的入口端口")
+	}
 	return forward.Name, workItems, nil
 }
 
