@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { Zap } from "lucide-react";
 
 import { suggestForwardPort } from "@/api";
+import { Label } from "@/components/ui/label";
 
 import { Button } from "@/shadcn-bridge/heroui/button";
 import { Input } from "@/shadcn-bridge/heroui/input";
@@ -39,6 +40,7 @@ export interface ForwardFormModalProps {
 type PortFieldProps = Pick<ForwardFormModalProps, "form" | "setForm" | "isEdit" | "errors" | "portRangeText" | "submitLoading">;
 
 function PortField({ form, setForm, isEdit, errors, portRangeText, submitLoading }: PortFieldProps) {
+  const inputId = useId();
   const request = useRef(0);
   const [loading, setLoading] = useState(false);
   const [suggestionError, setSuggestionError] = useState("");
@@ -67,16 +69,34 @@ function PortField({ form, setForm, isEdit, errors, portRangeText, submitLoading
   }
 
   const error = suggestionError || errors.inPort;
+  const descriptionId = `${inputId}-description`;
+  const errorId = `${inputId}-error`;
   return (
-      <Input
-        classNames={{ input: "min-w-0" }}
-        description={[isEdit ? "保持原值或留空可保留各入口端口" : "留空可在保存时自动分配", portRangeText].filter(Boolean).join("，")}
-        endContent={!isEdit && (
+    <div className="space-y-1.5">
+      <Label htmlFor={inputId}>入口端口</Label>
+      <div className="flex gap-2.5">
+        <Input
+          aria-describedby={error ? `${descriptionId} ${errorId}` : descriptionId}
+          classNames={{ base: "min-w-0 flex-1", input: "min-w-0" }}
+          id={inputId}
+          isInvalid={!!error}
+          placeholder={isEdit ? "留空保留原端口" : "留空自动分配"}
+          type="number"
+          value={form.inPort !== null ? form.inPort.toString() : ""}
+          variant="bordered"
+          onChange={(e) => {
+            const value = e.target.value;
+            request.current++;
+            setLoading(false);
+            setSuggestionError("");
+            setForm((prev) => ({ ...prev, inPort: value ? Number(value) : null }));
+          }}
+        />
+        {!isEdit && (
           <Button
-            className="shrink-0 whitespace-nowrap"
+            className="h-auto shrink-0 whitespace-nowrap px-3"
             disabled={!form.tunnelId || submitLoading}
             isLoading={loading}
-            size="sm"
             startContent={!loading && <Zap aria-hidden="true" className="size-4" />}
             type="button"
             variant="flat"
@@ -85,21 +105,15 @@ function PortField({ form, setForm, isEdit, errors, portRangeText, submitLoading
             自动分配
           </Button>
         )}
-        errorMessage={error}
-        isInvalid={!!error}
-        label="入口端口"
-        placeholder={isEdit ? "留空保留原端口" : "留空自动分配"}
-        type="number"
-        value={form.inPort !== null ? form.inPort.toString() : ""}
-        variant="bordered"
-        onChange={(e) => {
-          const value = e.target.value;
-          request.current++;
-          setLoading(false);
-          setSuggestionError("");
-          setForm((prev) => ({ ...prev, inPort: value ? Number(value) : null }));
-        }}
-      />
+      </div>
+      <p className="text-xs text-default-500" id={descriptionId}>
+        {[
+          isEdit ? "保持原值或留空可保留各入口端口" : "留空可在保存时自动分配",
+          portRangeText,
+        ].filter(Boolean).join("，")}
+      </p>
+      {error && <p className="text-xs text-danger" id={errorId} role="alert">{error}</p>}
+    </div>
   );
 }
 
