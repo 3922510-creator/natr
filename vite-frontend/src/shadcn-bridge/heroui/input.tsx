@@ -66,6 +66,9 @@ export function Input({
 }: InputProps) {
   const generatedId = React.useId();
   const resolvedId = id ?? generatedId;
+  // Draw one surface behind the field and its adornments, not a second
+  // rounded surface that ends where the editable text ends.
+  const grouped = variant === "bordered" || Boolean(startContent || endContent);
 
   return (
     <FieldContainer
@@ -80,24 +83,22 @@ export function Input({
       <div
         className={cn(
           "relative flex items-center rounded-lg transition-[border-color,box-shadow] duration-150",
-          variant === "bordered"
-            ? "border border-input focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/25"
-            : "",
-          isInvalid && variant === "bordered"
+          grouped && "border border-input bg-background focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/25",
+          grouped && isInvalid
             ? "border-danger focus-within:border-danger focus-within:ring-danger/20"
             : "",
           classNames?.inputWrapper,
         )}
       >
         {startContent ? (
-          <div className="pl-3 text-default-500">{startContent}</div>
+          <div className="shrink-0 pl-3 text-default-500">{startContent}</div>
         ) : null}
         <BaseInput
           aria-invalid={isInvalid}
           className={cn(
             inputSizeClass(size),
-            variant === "bordered"
-              ? "border-0 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
+            grouped
+              ? "min-w-0 rounded-none border-0 bg-transparent shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
               : isInvalid
                 ? "border-danger focus-visible:border-danger focus-visible:ring-danger/20"
                 : "",
@@ -112,7 +113,7 @@ export function Input({
           {...props}
         />
         {endContent ? (
-          <div className="pr-3 text-default-500">{endContent}</div>
+          <div className="shrink-0 pr-3 text-default-500">{endContent}</div>
         ) : null}
       </div>
     </FieldContainer>
