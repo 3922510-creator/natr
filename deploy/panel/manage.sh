@@ -2,7 +2,7 @@
 set -euo pipefail
 umask 077
 
-version=0.1.1
+version=0.1.2
 repo=3922510-creator/natr
 self=${BASH_SOURCE[0]}
 fail() { printf '%s\n' "$*" >&2; exit 1; }
