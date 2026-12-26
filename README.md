@@ -50,10 +50,10 @@ NATR 源自 [FLZX](https://github.com/shanyang242/flzx)，现在由本仓库独�
 
 ## 快速部署
 
-**面板一键安装**：在 Debian / Ubuntu（AMD64 或 ARM64，使用 systemd）上，先把域名解析到服务器并放通 TCP 80、443。通过有 root 或 sudo 权限的 SSH 终端执行命令，**只需输入域名**。脚本会校验发布包、安装面板和缺少的 Caddy、配置 HTTPS；检查通过后在当前终端显示登录地址、初始账号和密码。需要 `curl` 下载脚本，不需要登录 GitHub。**仅用于新装，不能迁移现役 FLZX 或覆盖已有 NATR。**
+**面板一键安装**：在 Debian / Ubuntu（AMD64 或 ARM64，使用 systemd）上，先把域名解析到服务器并放通 TCP 80、443。通过有 root 或 sudo 权限的 SSH 终端执行命令，**只需输入域名**。脚本会校验发布包、安装面板和缺少的 Caddy、配置 HTTPS；检查通过后在当前终端显示登录地址、初始账号和密码。需要 `curl` 下载脚本，不需要登录 GitHub。**支持新装和卸载后的清空重装，不能迁移现役 FLZX 或覆盖运行中的 NATR。**
 
 ```bash
-bash -c 'set -e; f=$(mktemp); trap '\''rm -f -- "$f"'\'' EXIT; curl -q --proto "=https" --proto-redir "=https" -fsSL -o "$f" https://raw.githubusercontent.com/3922510-creator/natr/0.1.6/deploy/panel/manage.sh; bash "$f" "$@"' natr
+bash -c 'set -e; f=$(mktemp); trap '\''rm -f -- "$f"'\'' EXIT; curl -q --proto "=https" --proto-redir "=https" -fsSL -o "$f" https://raw.githubusercontent.com/3922510-creator/natr/0.1.7/deploy/panel/manage.sh; bash "$f" "$@"' natr
 ```
 
 新版安装后，在 SSH 输入 **`natr`** 打开[管理菜单](deploy/panel/README.md#ssh-管理菜单)，可安装、更新、卸载、修改管理员账号和密码，或管理 NATR 的 Caddy 域名。
@@ -61,7 +61,7 @@ bash -c 'set -e; f=$(mktemp); trap '\''rm -f -- "$f"'\'' EXIT; curl -q --proto "
 **面板卸载命令**：
 
 ```bash
-bash -c 'set -e; f=$(mktemp); trap '\''rm -f -- "$f"'\'' EXIT; curl -q --proto "=https" --proto-redir "=https" -fsSL -o "$f" https://raw.githubusercontent.com/3922510-creator/natr/0.1.6/deploy/panel/manage.sh; bash "$f" "$@"' natr uninstall
+bash -c 'set -e; f=$(mktemp); trap '\''rm -f -- "$f"'\'' EXIT; curl -q --proto "=https" --proto-redir "=https" -fsSL -o "$f" https://raw.githubusercontent.com/3922510-creator/natr/0.1.7/deploy/panel/manage.sh; bash "$f" "$@"' natr uninstall
 ```
 
 卸载需终端确认；停用面板并移走程序，不删除数据库和配置，不卸载节点，不自动修改 Caddy。重新安装前先[处理保留的数据](deploy/panel/README.md#卸载与恢复)。
