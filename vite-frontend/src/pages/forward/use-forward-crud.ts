@@ -424,6 +424,7 @@ export function useForwardCrud({
       return {
         ...prev,
         tunnelId: nextTunnelId,
+        inPort: tunnelChanged && !isEdit ? null : prev.inPort,
         inIp: tunnelChanged ? "" : options.includes(prev.inIp) ? prev.inIp : "",
       };
     });

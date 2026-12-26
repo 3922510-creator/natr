@@ -106,6 +106,46 @@ func writeForwardError(w http.ResponseWriter, op string, err error) {
 	response.WriteJSON(w, response.ErrDefault(msg))
 }
 
+// Suggestions do not claim ports. Creation must still check availability.
+func (h *Handler) forwardSuggestPort(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		TunnelID int64 `json:"tunnelId"`
+	}
+	if err := decodeJSON(r.Body, &req); err != nil || req.TunnelID <= 0 {
+		response.WriteJSON(w, response.ErrDefault("请选择隧道"))
+		return
+	}
+	userID, roleID, err := userRoleFromRequest(r)
+	if err != nil {
+		response.WriteJSON(w, response.Err(401, "无效的token或token已过期"))
+		return
+	}
+	if err := h.checkUserForwardQuotaForCreate(userID, roleID, req.TunnelID); err != nil {
+		writeForwardError(w, "forward.suggest-port.quota", err)
+		return
+	}
+	tunnel, err := h.getTunnelRecord(req.TunnelID)
+	if err != nil {
+		writeForwardError(w, "forward.suggest-port.tunnel", err)
+		return
+	}
+	if tunnel.Status != 1 {
+		response.WriteJSON(w, response.ErrDefault("隧道已禁用，无法创建转发"))
+		return
+	}
+	entries, err := h.tunnelEntryNodeIDs(req.TunnelID)
+	if err != nil {
+		writeForwardError(w, "forward.suggest-port.entries", err)
+		return
+	}
+	port := h.pickCommonPort(entries)
+	if port == 0 {
+		response.WriteJSON(w, response.ErrDefault("入口服务器没有共同的可用端口"))
+		return
+	}
+	response.WriteJSON(w, response.OK(map[string]int{"port": port}))
+}
+
 func (h *Handler) forwardCreate(w http.ResponseWriter, r *http.Request) {
 	var req map[string]interface{}
 	if err := decodeJSON(r.Body, &req); err != nil {

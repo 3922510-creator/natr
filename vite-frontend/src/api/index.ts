@@ -160,6 +160,8 @@ const forwardWriteOptions = (timeout = 120_000) => ({
   ).join(""),
 });
 
+export const suggestForwardPort = (tunnelId: number) =>
+  Network.post<{ port: number }>("/forward/suggest-port", { tunnelId });
 export const createForward = (data: ForwardMutationPayload) =>
   Network.post("/forward/create", data, forwardWriteOptions(300_000));
 export const getForwardList = () =>

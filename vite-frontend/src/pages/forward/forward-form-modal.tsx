@@ -1,4 +1,8 @@
+import { useEffect, useRef, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
+import { Zap } from "lucide-react";
+
+import { suggestForwardPort } from "@/api";
 
 import { Button } from "@/shadcn-bridge/heroui/button";
 import { Input } from "@/shadcn-bridge/heroui/input";
@@ -30,6 +34,73 @@ export interface ForwardFormModalProps {
   setModalOpen: Dispatch<SetStateAction<boolean>>;
   submitLoading: boolean;
   tunnels: Tunnel[];
+}
+
+type PortFieldProps = Pick<ForwardFormModalProps, "form" | "setForm" | "isEdit" | "errors" | "portRangeText" | "submitLoading">;
+
+function PortField({ form, setForm, isEdit, errors, portRangeText, submitLoading }: PortFieldProps) {
+  const request = useRef(0);
+  const [loading, setLoading] = useState(false);
+  const [suggestionError, setSuggestionError] = useState("");
+  useEffect(() => () => { request.current++; }, []);
+
+  async function suggest() {
+    if (!form.tunnelId || loading) return;
+    const id = ++request.current;
+    const tunnelId = form.tunnelId;
+    setLoading(true);
+    setSuggestionError("");
+    try {
+      const res = await suggestForwardPort(Number(tunnelId));
+      if (id !== request.current) return;
+      const port = res.data?.port;
+      if (res.code !== 0 || !port) {
+        setSuggestionError(res.msg || "暂时无法分配端口，请重试");
+        return;
+      }
+      setForm((prev) => prev.tunnelId === tunnelId ? { ...prev, inPort: port } : prev);
+    } catch {
+      if (id === request.current) setSuggestionError("暂时无法分配端口，请重试");
+    } finally {
+      if (id === request.current) setLoading(false);
+    }
+  }
+
+  const error = suggestionError || errors.inPort;
+  return (
+      <Input
+        classNames={{ input: "min-w-0" }}
+        description={[isEdit ? "保持原值或留空可保留各入口端口" : "留空可在保存时自动分配", portRangeText].filter(Boolean).join("，")}
+        endContent={!isEdit && (
+          <Button
+            className="shrink-0 whitespace-nowrap"
+            disabled={!form.tunnelId || submitLoading}
+            isLoading={loading}
+            size="sm"
+            startContent={!loading && <Zap aria-hidden="true" className="size-4" />}
+            type="button"
+            variant="flat"
+            onPress={() => void suggest()}
+          >
+            自动分配
+          </Button>
+        )}
+        errorMessage={error}
+        isInvalid={!!error}
+        label="入口端口"
+        placeholder={isEdit ? "留空保留原端口" : "留空自动分配"}
+        type="number"
+        value={form.inPort !== null ? form.inPort.toString() : ""}
+        variant="bordered"
+        onChange={(e) => {
+          const value = e.target.value;
+          request.current++;
+          setLoading(false);
+          setSuggestionError("");
+          setForm((prev) => ({ ...prev, inPort: value ? Number(value) : null }));
+        }}
+      />
+  );
 }
 
 /** Create or edit a forward. */
@@ -113,31 +184,15 @@ export function ForwardFormModal({
                   ))}
                 </Select>
 
-                <Input
-                  description={[
-                    isEdit
-                      ? "保持原值或留空可保留各入口端口"
-                      : "留空自动分配入口端口",
-                    portRangeText,
-                  ]
-                    .filter(Boolean)
-                    .join("，")}
-                  errorMessage={errors.inPort}
-                  isInvalid={!!errors.inPort}
-                  label="入口端口"
-                  placeholder={isEdit ? "留空保留原端口" : "留空自动分配"}
-                  type="number"
-                  value={form.inPort !== null ? form.inPort.toString() : ""}
-                  variant="bordered"
-                  onChange={(e) => {
-                    const value = e.target.value;
-
-                    setForm((prev) => ({
-                      ...prev,
-                      inPort: value ? Number(value) : null,
-                    }));
-                  }}
-                />
+                {modalOpen && <PortField
+                  key={`${isEdit}:${form.tunnelId}`}
+                  errors={errors}
+                  form={form}
+                  isEdit={isEdit}
+                  portRangeText={portRangeText}
+                  setForm={setForm}
+                  submitLoading={submitLoading}
+                />}
 
                 <Select
                   description={

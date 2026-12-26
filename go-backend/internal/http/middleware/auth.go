@@ -110,6 +110,7 @@ func allowsNonAdmin(path string) bool {
 		"/api/v1/tunnel/user/tunnel",
 		"/api/v1/forward/list",
 		"/api/v1/forward/create",
+		"/api/v1/forward/suggest-port",
 		"/api/v1/forward/update",
 		"/api/v1/forward/delete",
 		"/api/v1/forward/force-delete",
