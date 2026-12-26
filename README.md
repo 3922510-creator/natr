@@ -4,11 +4,11 @@
 
 <h1 align="center">NATR</h1>
 
-<p align="center"><strong>轻量的多用户 TCP / UDP 端口转发面板</strong></p>
+<p align="center"><strong>独立维护的多用户 TCP / UDP 转发面板，支持多入口组合隧道与 IX 单点计量</strong></p>
 
 <p align="center">
   <a href="doc/index.md">文档</a> ·
-  <a href="deploy/panel/README.md">从源码安装</a> ·
+  <a href="#快速部署">快速部署</a> ·
   <a href="#界面预览">截图</a> ·
   <a href="https://github.com/3922510-creator/natr/releases">下载</a> ·
   <a href="doc/changelog.md">更新日志</a>
@@ -31,7 +31,7 @@ NATR 源自 [FLZX](https://github.com/shanyang242/flzx)，现在由本仓库独�
 
 ### 隧道与转发
 
-- **一个隧道可选多个入口**，供多条规则共用。入口节点使用 `realm` 将 TCP / UDP 流量单跳转发到目标。
+- **单跳与组合转发**：入口可直接转发到目标，也可走「多个入口 → 共享 IX 中转 → 目标」。组合隧道为每条规则独立分配中转端口，只在中转节点计量，避免重复统计。
 - **一条规则可配置多个目标**，按轮询或 IP 哈希分配连接。目标支持域名、IPv4 和 IPv6，普通用户只能使用允许的公网地址。
 - 上下游支持 **PROXY Protocol** 时，可分别开启接收和发送功能，传递客户端 IP。
 - **按用户和隧道分组管理规则**，支持搜索、拖动排序、导入和导出。可以批量启停、重新下发或切换隧道，也可以对单条规则执行连通性诊断。
@@ -48,13 +48,37 @@ NATR 源自 [FLZX](https://github.com/shanyang242/flzx)，现在由本仓库独�
 - 在[服务器](doc/guide/servers.md)页面查看 CPU、内存、磁盘和实时网速。管理员可点击概览中的**到期提醒**，查看已到期及未来 30 天内到期的服务器。
 - 用户可启用**动态验证码（TOTP）**、查看[登录设备](doc/guide/users.md#登录设备)并远程退出。管理员可按来源 IP 查询登录结果，也可通过 Telegram 接收管理员登录成功提醒和连续失败告警。
 
-## 快速上手
+## 快速部署
 
-面板和节点均支持 Linux AMD64 / ARM64。当前可[从源码构建面板](deploy/panel/README.md)和[构建自托管 Agent](deploy/agent/README.md)；Docker Compose 用于已经发布并可访问的 NATR 镜像。现役 FLZX 不自动迁移；NATR 改用了独立的服务、配置目录和节点运行标识，不要用新装脚本覆盖旧节点。
+**面板一键新装**：适用于 Linux AMD64 / ARM64，目标机需有 systemd、Caddy、curl、OpenSSL 和 iproute2。把 `panel.example.com` 换成你的面板域名，执行整个命令，无需 GitHub 登录。它会下载固定版本、校验安装包并启动本机面板，不会覆盖现有部署或改动 Caddy 主配置。**不能用来迁移现役 FLZX。**
 
-1. 首次[安装面板](doc/guide/install.md)时，选择完整发布版本并使用空的 SQLite 数据卷。配置 HTTPS 入口，首次登录后修改默认账号和密码。
-2. 在「设置 → 基本」填写节点可访问的面板后端地址。在「服务器」添加机器、设置端口范围，用面板生成的命令[安装配套 Agent](doc/guide/agent.md)，等待节点上线。
-3. 在「隧道」选择入口服务器，再到「转发」[创建第一条规则](doc/guide/forward.md)，填写目标 `主机:端口`。入口端口留空可自动分配。保存后核对入口地址并执行诊断。
+```bash
+bash -s -- panel.example.com <<'NATR_DEPLOY'
+set -euo pipefail
+umask 077
+version=0.1.0
+case $(uname -m) in
+  x86_64) arch=amd64 ;;
+  aarch64) arch=arm64 ;;
+  *) echo '仅支持 Linux AMD64 / ARM64' >&2; exit 1 ;;
+esac
+asset="natr-panel-${version}-linux-${arch}.tar.gz"
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+cd "$work"
+base="https://github.com/3922510-creator/natr/releases/download/$version"
+curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 -o SHA256SUMS "$base/SHA256SUMS"
+curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 -o "$asset" "$base/$asset"
+awk -v asset="$asset" '$2 == asset {print; n++} END {exit n != 1}' SHA256SUMS > panel.sha256
+sha256sum -c panel.sha256
+tar -xzf "$asset"
+sudo bash ./installer/install.sh ./bundle "$1"
+NATR_DEPLOY
+```
+
+1. **启用 HTTPS**：确认域名已指向服务器，在 Caddy 主配置加上 `import /etc/natr/Caddyfile`，校验后重载。访问 `/flow/test` 应返回 `test`。用 `/var/lib/natr/initial-admin-credentials.txt` 中的初始凭据登录并立即更换。详见[面板部署说明](deploy/panel/README.md)。
+2. **安装节点**：在面板「设置 → 基本」填写节点可访问的 HTTPS 地址，再在「服务器」添加节点。从 [0.1.0 发布页](https://github.com/3922510-creator/natr/releases/tag/0.1.0) 下载 `natr-agent-0.1.0-linux.tar.gz` 与 `SHA256SUMS`，用 `sha256sum --ignore-missing -c SHA256SUMS` 核对 Agent 包后解压。解压目录内执行 `sudo env NATR_AGENT_LOCAL_BUNDLE="$PWD" bash ./install.sh`，按提示填入面板地址和该节点的密钥；节点不需要 GitHub 凭据。详见 [Agent 安装说明](deploy/agent/README.md)。
+3. **创建转发**：在「隧道」选择入口服务器，再到「转发」[创建第一条规则](doc/guide/forward.md)，填写目标 `主机:端口`。入口端口留空可自动分配。保存后核对入口地址并执行诊断。
 
 [上手指南](doc/guide/getting-started.md) · [接口权限](doc/ai-skill.md) · [升级与备份](doc/guide/upgrade.md) · [常见问题](doc/guide/faq.md)
 
