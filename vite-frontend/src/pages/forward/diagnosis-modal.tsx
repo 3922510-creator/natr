@@ -33,6 +33,7 @@ export function DiagnosisModal({
 }: DiagnosisModalProps) {
   return (
     <SharedDiagnosisModal
+      directTargetLabel="目标"
       error={diagnosisError}
       isOpen={diagnosisModalOpen}
       loading={diagnosisLoading}

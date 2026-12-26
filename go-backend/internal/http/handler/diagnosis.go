@@ -255,6 +255,9 @@ func (h *Handler) prepareForwardDiagnosis(forward *forwardRecord) (string, []dia
 	}
 	if isComboForward(ports) {
 		items, err := comboDiagnosisItems(ports, targets)
+		if err == nil {
+			h.addComboDiagnosisEntryNames(items)
+		}
 		return forward.Name, items, err
 	}
 
@@ -344,9 +347,10 @@ func (h *Handler) prepareTunnelDiagnosis(tunnelID, actorID int64, actorRole int)
 			}
 		}
 		if len(items) != len(entries) {
-			return "", "", nil, newDiagnosisClientError("没有可用的 IX TCP 转发端口，请先启用一条组合转发")
+			return "", "", nil, newDiagnosisClientError("没有可用的中转 TCP 转发端口，请先启用一条组合转发")
 		}
 		items = append(items, diagnosisWorkItem{fromNodeID: relayID, targetIP: comboCFDiagnosisHost, targetPort: comboCFDiagnosisPort, metadata: map[string]interface{}{"hopKind": "cf"}})
+		h.addComboDiagnosisEntryNames(items)
 		return tunnelName, "组合隧道", items, nil
 	}
 
@@ -382,6 +386,19 @@ func comboEntryDiagnosisItem(entry int64, host string, port, index, count int) d
 		metadata["entryNumber"] = index + 1
 	}
 	return diagnosisWorkItem{fromNodeID: entry, targetIP: host, targetPort: port, metadata: metadata}
+}
+
+// Resolve only entry names before streaming so every result, including timeouts,
+// labels the same entry without disclosing the relay's identity.
+func (h *Handler) addComboDiagnosisEntryNames(items []diagnosisWorkItem) {
+	for _, item := range items {
+		if item.metadata["hopKind"] != "internal" {
+			continue
+		}
+		if node, err := h.getNodeRecord(item.fromNodeID); err == nil {
+			item.metadata["entryName"] = strings.TrimSpace(node.Name)
+		}
+	}
 }
 
 // Use the installed port plan rather than probing the final address from the entry.
@@ -610,19 +627,23 @@ func isComboDiagnosis(metadata map[string]interface{}) bool {
 
 func newDiagnosisResultItem(fromNodeID int64, targetIP string, targetPort int, description string, metadata map[string]interface{}) map[string]interface{} {
 	if isComboDiagnosis(metadata) {
-		// Publish only hop labels and measurements, never internal probe details.
-		item := map[string]interface{}{"description": "前置 → IX", "hopKind": metadata["hopKind"], "averageTime": 0, "packetLoss": 100}
+		// Publish only display labels and measurements, never internal probe details.
+		item := map[string]interface{}{"description": "入口 → 中转", "hopKind": metadata["hopKind"], "averageTime": 0, "packetLoss": 100}
 		if number, ok := metadata["entryNumber"].(int); ok && metadata["hopKind"] == "internal" {
-			item["description"] = fmt.Sprintf("入口 %d → IX", number)
+			item["description"] = fmt.Sprintf("入口 %d → 中转", number)
 		}
 		switch metadata["hopKind"] {
+		case "internal":
+			if name, ok := metadata["entryName"].(string); ok && name != "" {
+				item["nodeName"] = name
+			}
 		case "exit":
-			item["description"] = "IX → 落地"
+			item["description"] = "中转 → 落地"
 			if target, ok := metadata["displayTarget"].(string); ok && target != "" {
 				item["displayTarget"] = target
 			}
 		case "cf":
-			item["description"] = "IX → CF"
+			item["description"] = "中转 → CF"
 			item["displayTarget"] = comboCFDiagnosisHost
 		}
 		return item

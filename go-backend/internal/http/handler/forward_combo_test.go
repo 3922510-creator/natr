@@ -74,21 +74,26 @@ func TestComboForwardRenderAndAdvertise(t *testing.T) {
 			t.Helper()
 			for key := range item {
 				switch key {
-				case "description", "hopKind", "averageTime", "packetLoss", "success", "diagnosing", "message", "displayTarget":
+				case "description", "hopKind", "averageTime", "packetLoss", "success", "diagnosing", "message", "displayTarget", "nodeName":
 				default:
 					t.Errorf("private field in diagnosis: %s", key)
 				}
 			}
-			want := "前置 → IX"
-			var wantTarget interface{}
+			want := "入口 → 中转"
+			var wantTarget, wantName interface{}
 			switch kind {
+			case "internal":
+				wantName = "entry"
 			case "exit":
-				want, wantTarget = "IX → 落地", "1.1.1.1"
+				want, wantTarget = "中转 → 落地", "1.1.1.1"
 			case "cf":
-				want, wantTarget = "IX → CF", "www.cloudflare.com"
+				want, wantTarget = "中转 → CF", "www.cloudflare.com"
 			}
 			if item["displayTarget"] != wantTarget {
 				t.Errorf("unexpected public target for %s: %v", want, item["displayTarget"])
+			}
+			if item["nodeName"] != wantName {
+				t.Errorf("unexpected node name for %s: %v", want, item["nodeName"])
 			}
 			if item["description"] != want {
 				t.Errorf("unexpected public label: %v", item["description"])
@@ -110,7 +115,7 @@ func TestComboForwardRenderAndAdvertise(t *testing.T) {
 			t.Fatal(err)
 		}
 		stream := recorder.Body.String()
-		for _, private := range []string{"198.51.100.8", `"targetIp"`, `"targetPort"`, `"sourcePort"`, `"nodeName"`, `"nodeId"`} {
+		for _, private := range []string{"198.51.100.8", `"targetIp"`, `"targetPort"`, `"sourcePort"`, `"relay"`, `"nodeId"`} {
 			if strings.Contains(stream, private) {
 				t.Errorf("private field or endpoint leaked in diagnosis stream: %s", private)
 			}
@@ -133,7 +138,7 @@ func TestComboForwardRenderAndAdvertise(t *testing.T) {
 		t.Fatalf("tunnel diagnosis: %q %v", kind, err)
 	}
 	if len(work) != 2 || work[0].fromNodeID != entry || work[0].targetIP != "198.51.100.8" || work[0].targetPort != hops[1].Port || work[0].metadata["hopKind"] != "internal" || work[1].fromNodeID != relay || work[1].targetIP != "www.cloudflare.com" || work[1].targetPort != 443 || work[1].metadata["hopKind"] != "cf" {
-		t.Fatalf("tunnel diagnosis must probe entry → IX and IX → CF: %+v", work)
+		t.Fatalf("tunnel diagnosis must probe entry → relay and relay → CF: %+v", work)
 	}
 	assertPrivateResults(work)
 	if endpoints, err := r.ListComboDiagnosisEndpoints(tunnel, entry, relay, 2); err != nil || len(endpoints) != 0 {
@@ -146,7 +151,7 @@ func TestComboForwardRenderAndAdvertise(t *testing.T) {
 	assertNoEndpoint := func(tunnelID int64) {
 		t.Helper()
 		_, _, items, err := h.prepareTunnelDiagnosis(tunnelID, 1, 0)
-		if err == nil || !strings.Contains(err.Error(), "没有可用的 IX TCP 转发端口") || len(items) != 0 {
+		if err == nil || !strings.Contains(err.Error(), "没有可用的中转 TCP 转发端口") || len(items) != 0 {
 			t.Fatalf("expected no TCP listener: %+v, %v", items, err)
 		}
 	}
@@ -257,16 +262,39 @@ func TestComboForwardDualEntry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	assertEntryNames := func(work []diagnosisWorkItem) {
+		t.Helper()
+		items := h.buildDiagnosisStreamStartItems(work)
+		for i, item := range items {
+			wantName := map[int64]string{a: "entry-a", b: "entry-b"}[work[i].fromNodeID]
+			for _, result := range []map[string]interface{}{
+				item,
+				newDiagnosisTimeoutItem(work[i], "诊断超时"),
+			} {
+				name, hasName := result["nodeName"]
+				if hasName != (wantName != "") || (hasName && name != wantName) {
+					t.Fatalf("hop %d: want entry name %q, got %+v", i, wantName, result)
+				}
+				for _, field := range []string{"nodeId", "targetIp", "targetPort"} {
+					if _, ok := result[field]; ok {
+						t.Fatalf("hop %d: private field %q in %+v", i, field, result)
+					}
+				}
+			}
+		}
+	}
 	_, work, err := h.prepareForwardDiagnosis(f)
 	if err != nil || len(work) != 3 || work[0].targetPort != hops[2].Port || work[1].targetPort != hops[2].Port || work[2].fromNodeID != relay {
 		t.Fatalf("forward diagnosis = %+v, err = %v", work, err)
 	}
+	assertEntryNames(work)
 	_, _, work, err = h.prepareTunnelDiagnosis(tunnel.ID, 1, 0)
 	if err != nil || len(work) != 3 || work[0].fromNodeID != entries[0] || work[1].fromNodeID != entries[1] || work[2].fromNodeID != relay {
 		t.Fatalf("tunnel diagnosis = %+v, err = %v", work, err)
 	}
+	assertEntryNames(work)
 	items := h.buildDiagnosisStreamStartItems(work)
-	if items[0]["description"] != "入口 1 → IX" || items[1]["description"] != "入口 2 → IX" {
+	if items[0]["description"] != "入口 1 → 中转" || items[1]["description"] != "入口 2 → 中转" {
 		t.Fatalf("diagnosis labels = %+v", items)
 	}
 	if err := r.DB().Model(&model.Forward{}).Where("id = ?", id).Update("status", 0).Error; err != nil {

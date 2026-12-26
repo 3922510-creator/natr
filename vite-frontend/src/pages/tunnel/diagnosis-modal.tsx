@@ -33,6 +33,7 @@ export function TunnelDiagnosisModal({
 }: TunnelDiagnosisModalProps) {
   return (
     <SharedDiagnosisModal
+      directTargetLabel="外网"
       error={diagnosisError}
       isOpen={diagnosisModalOpen}
       loading={diagnosisLoading}
