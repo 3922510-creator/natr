@@ -25,3 +25,9 @@ sudo bash deploy/panel/install.sh /path/to/natr-panel-bundle panel.example.com
 后端只监听 `127.0.0.1:6365`。本机通过检查后，在自己的 Caddy 配置中加入 `import /etc/natr/Caddyfile`，执行 `sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile`。校验通过后重载 Caddy，检查 `https://panel.example.com/flow/test` 返回 `test`，并尽快登录、换掉初始凭据。初始登录文件在 `/var/lib/natr/initial-admin-credentials.txt`，不要发给他人。
 
 这套脚本只管**面板新装**，不迁移已有数据、不升级线上实例，也不安装或替换 Agent。旧 FLZX 不会自动切换为 NATR。面板内安装命令默认使用 NATR 仓库；私有仓库建议按[自托管 Agent](../agent/README.md)配置固定版本、安装脚本摘要和下载地址。
+
+## 卸载与恢复
+
+根 [README](../../README.md#快速部署) 提供交互菜单及直接进入卸载的命令。卸载会停用原生 `natr.service`，将程序和服务单元留在提示的 `/opt/.natr-uninstalled.*` 恢复点，保留 `/etc/natr`、`/var/lib/natr`、Caddy 配置及所有 Agent。面板停用后，原来的 Caddy 入口不会自动关闭；按需手动调整。
+
+要恢复原面板，先确认 `/opt/natr` 和 `/etc/systemd/system/natr.service` 未被新安装占用。以 root 将恢复点中的 `program` 移回 `/opt/natr`，将 `natr.service` 复制回 `/etc/systemd/system/`，校验单元后执行 `systemctl daemon-reload` 和 `systemctl enable --now natr.service`。新装脚本会拒绝覆盖保留的数据，不要为重新安装直接删除旧库。

@@ -64,25 +64,22 @@ func (r *ApplyRequest) validateFilter() error {
 	if filterVersion() == 0 {
 		return errors.New("协议屏蔽需要 Linux Agent")
 	}
-	if !f.Block.Enabled() || len(f.Listeners) == 0 || len(f.Listeners) != len(r.Ports) {
-		return errors.New("协议屏蔽参数与转发端口不匹配")
+	if !f.Block.Enabled() || len(f.Listeners) == 0 {
+		return errors.New("协议屏蔽缺少有效策略或 TCP 入口")
 	}
 	if len(r.Files) != 1 || r.Files[0].Name != filterTemplate ||
 		strings.Count(r.Files[0].Content, filterSlot) != len(f.Listeners) {
 		return errors.New("无效的协议屏蔽模板")
 	}
-	ports := make(map[int]bool, len(r.Ports))
-	for _, p := range r.Ports {
-		if p.Network == "tcp" || p.Network == "tcp,udp" {
-			ports[p.Port] = true
-		}
-	}
+	// Ports describes metering ownership, not listeners. A combo ingress still
+	// filters its local TCP traffic even when only the relay meters the rule.
+	seen := make(map[uint16]bool, len(f.Listeners))
 	for _, l := range f.Listeners {
 		addr, err := netip.ParseAddrPort(l.Listen)
-		if err != nil || !ports[int(addr.Port())] || l.AcceptProxy && l.SendProxyV1 {
+		if err != nil || addr.Port() == 0 || seen[addr.Port()] || l.AcceptProxy && l.SendProxyV1 {
 			return fmt.Errorf("无效或重复的 TCP 过滤入口 %q", l.Listen)
 		}
-		delete(ports, int(addr.Port()))
+		seen[addr.Port()] = true
 	}
 	return nil
 }

@@ -36,7 +36,12 @@ func TestFilterTemplateAndPolicy(t *testing.T) {
 		func(r *ApplyRequest) { r.TCPFilter = nil },
 		func(r *ApplyRequest) { r.TCPFilter.Block = tcpfilter.Policy{} },
 		func(r *ApplyRequest) { r.TCPFilter.Listeners[0].Listen = "localhost:32222" },
-		func(r *ApplyRequest) { r.Ports[0].Port = 32223 },
+		func(r *ApplyRequest) { r.TCPFilter.Listeners = nil },
+		func(r *ApplyRequest) { r.TCPFilter.Listeners[0].Listen = "127.0.0.1:0" },
+		func(r *ApplyRequest) {
+			r.TCPFilter.Listeners = append(r.TCPFilter.Listeners, TCPListener{Listen: "[::1]:32222"})
+			r.Files[0].Content += filterSlot
+		},
 		func(r *ApplyRequest) { r.Files[0].Content += filterSlot },
 		func(r *ApplyRequest) {
 			r.TCPFilter.Listeners[0].AcceptProxy = true
@@ -65,6 +70,23 @@ func TestFilterTemplateAndPolicy(t *testing.T) {
 		if !target.Addr().IsLoopback() || target.Port() == 32222 || target.Port() == 32223 || !bytes.Contains(raw, []byte(c.Upstream)) {
 			t.Fatal(c)
 		}
+	}
+}
+
+func TestFilterListenersIndependentOfMetering(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("TCP filtering is Linux-only")
+	}
+	r := filterRequest(32222)
+	r.TCPFilter.Listeners = append(r.TCPFilter.Listeners, TCPListener{Listen: "127.0.0.1:32223"})
+	r.Files[0].Content = strings.Repeat(r.Files[0].Content, 2)
+	// A node can be both a metering owner and an unmetered combo ingress.
+	if err := r.validate(); err != nil {
+		t.Fatalf("mixed metered and unmetered ports: %v", err)
+	}
+	r.Ports = nil
+	if err := r.validate(); err != nil {
+		t.Fatalf("unmetered combo ingress: %v", err)
 	}
 }
 
@@ -122,6 +144,7 @@ func TestFilterRealmLifecycle(t *testing.T) {
 		}
 	}
 	filter := filterRequest(port)
+	filter.Ports = nil // Combo entry: packet filtering only; no local counters.
 	filter.Files[0].Content = strings.Replace(filter.Files[0].Content, "127.0.0.1:1234", echo.Addr().String(), 1)
 	direct := validTrustedRealmApplyRequest()
 	direct.Files[0].Content = strings.Replace(filter.Files[0].Content, "127.0.0.1:{NATR_TCP}", addr, 1)

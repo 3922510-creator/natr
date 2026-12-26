@@ -50,34 +50,22 @@ NATR 源自 [FLZX](https://github.com/shanyang242/flzx)，现在由本仓库独�
 
 ## 快速部署
 
-**面板一键新装**：适用于 Linux AMD64 / ARM64，目标机需有 systemd、Caddy、curl、OpenSSL 和 iproute2。把 `panel.example.com` 换成你的面板域名，执行整个命令，无需 GitHub 登录。它会下载固定版本、校验安装包并启动本机面板，不会覆盖现有部署或改动 Caddy 主配置。**不能用来迁移现役 FLZX。**
+**面板交互式安装**：适用于 Linux AMD64 / ARM64，目标机需有 systemd、Caddy、curl、OpenSSL 和 iproute2。执行一条命令，选「1」并按提示填域名。它会下载固定版本、校验安装包、启动本机面板，不会覆盖现有部署或改动 Caddy 主配置。**不能用来迁移现役 FLZX。**
 
 ```bash
-bash -s -- panel.example.com <<'NATR_DEPLOY'
-set -euo pipefail
-umask 077
-version=0.1.0
-case $(uname -m) in
-  x86_64) arch=amd64 ;;
-  aarch64) arch=arm64 ;;
-  *) echo '仅支持 Linux AMD64 / ARM64' >&2; exit 1 ;;
-esac
-asset="natr-panel-${version}-linux-${arch}.tar.gz"
-work=$(mktemp -d)
-trap 'rm -rf -- "$work"' EXIT
-cd "$work"
-base="https://github.com/3922510-creator/natr/releases/download/$version"
-curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 -o SHA256SUMS "$base/SHA256SUMS"
-curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 -o "$asset" "$base/$asset"
-awk -v asset="$asset" '$2 == asset {print; n++} END {exit n != 1}' SHA256SUMS > panel.sha256
-sha256sum -c panel.sha256
-tar -xzf "$asset"
-sudo bash ./installer/install.sh ./bundle "$1"
-NATR_DEPLOY
+bash -c 'set -e; f=$(mktemp); trap '\''rm -f -- "$f"'\'' EXIT; curl -q --proto "=https" --proto-redir "=https" -fsSL -o "$f" https://raw.githubusercontent.com/3922510-creator/natr/0.1.1/deploy/panel/manage.sh; bash "$f" "$@"' natr
 ```
 
+**面板卸载命令**（也可在安装菜单选「2」）：
+
+```bash
+bash -c 'set -e; f=$(mktemp); trap '\''rm -f -- "$f"'\'' EXIT; curl -q --proto "=https" --proto-redir "=https" -fsSL -o "$f" https://raw.githubusercontent.com/3922510-creator/natr/0.1.1/deploy/panel/manage.sh; bash "$f" "$@"' natr uninstall
+```
+
+卸载需终端确认；停用面板并移走程序，不删除数据库和配置，不卸载节点，不自动修改 Caddy。重新安装前先[处理保留的数据](deploy/panel/README.md#卸载与恢复)。
+
 1. **启用 HTTPS**：确认域名已指向服务器，在 Caddy 主配置加上 `import /etc/natr/Caddyfile`，校验后重载。访问 `/flow/test` 应返回 `test`。用 `/var/lib/natr/initial-admin-credentials.txt` 中的初始凭据登录并立即更换。详见[面板部署说明](deploy/panel/README.md)。
-2. **安装节点**：在面板「设置 → 基本」填写节点可访问的 HTTPS 地址，再在「服务器」添加节点。从 [0.1.0 发布页](https://github.com/3922510-creator/natr/releases/tag/0.1.0) 下载 `natr-agent-0.1.0-linux.tar.gz` 与 `SHA256SUMS`，用 `sha256sum --ignore-missing -c SHA256SUMS` 核对 Agent 包后解压。解压目录内执行 `sudo env NATR_AGENT_LOCAL_BUNDLE="$PWD" bash ./install.sh`，按提示填入面板地址和该节点的密钥；节点不需要 GitHub 凭据。详见 [Agent 安装说明](deploy/agent/README.md)。
+2. **安装节点**：在面板「设置 → 基本」填写节点可访问的 HTTPS 地址，再在「服务器」添加节点。从 [0.1.1 发布页](https://github.com/3922510-creator/natr/releases/tag/0.1.1) 下载 `natr-agent-0.1.1-linux.tar.gz` 与 `SHA256SUMS`，用 `sha256sum --ignore-missing -c SHA256SUMS` 核对 Agent 包后解压。解压目录内执行 `sudo env NATR_AGENT_LOCAL_BUNDLE="$PWD" bash ./install.sh`，按提示填入面板地址和该节点的密钥；节点不需要 GitHub 凭据。详见 [Agent 安装说明](deploy/agent/README.md)。
 3. **创建转发**：在「隧道」选择入口服务器，再到「转发」[创建第一条规则](doc/guide/forward.md)，填写目标 `主机:端口`。入口端口留空可自动分配。保存后核对入口地址并执行诊断。
 
 [上手指南](doc/guide/getting-started.md) · [接口权限](doc/ai-skill.md) · [升级与备份](doc/guide/upgrade.md) · [常见问题](doc/guide/faq.md)
