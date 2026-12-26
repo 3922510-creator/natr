@@ -1,6 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { Bell, DatabaseBackup, Palette, Settings2, Shield } from "lucide-react";
+import { Bell, Palette, Settings2, Shield } from "lucide-react";
 import toast from "react-hot-toast";
 
 import { Button } from "@/shadcn-bridge/heroui/button";
@@ -33,7 +33,6 @@ import {
 } from "@/pages/config/section";
 import { NotificationSettings } from "@/pages/config/notifications";
 import { LoginStatsCard } from "@/pages/config/login-stats";
-import { PanelBackupSettings } from "@/pages/config/panel-backup";
 import { isAdmin } from "@/utils/auth";
 import { PUBLIC_BRAND_CONFIG_KEYS } from "@/config/public-cache";
 import { configCache, updateSiteConfig } from "@/config/site";
@@ -161,7 +160,7 @@ const getInitialConfigs = (): Record<string, string> => {
   return initialConfigs;
 };
 
-type SectionKey = "basic" | "appearance" | "security" | "notifications" | "backup";
+type SectionKey = "basic" | "appearance" | "security" | "notifications";
 
 // The groups in page order: desktop tabs, the phone's list.
 const SECTIONS: Array<[SectionKey, string]> = [
@@ -169,7 +168,6 @@ const SECTIONS: Array<[SectionKey, string]> = [
   ["appearance", "外观"],
   ["security", "安全"],
   ["notifications", "通知"],
-  ["backup", "数据备份与恢复"],
 ];
 
 const SECTION_ICONS: Record<SectionKey, React.ReactNode> = {
@@ -177,7 +175,6 @@ const SECTION_ICONS: Record<SectionKey, React.ReactNode> = {
   appearance: <Palette />,
   security: <Shield />,
   notifications: <Bell />,
-  backup: <DatabaseBackup />,
 };
 
 const isSectionKey = (v: string | null): v is SectionKey =>
@@ -923,7 +920,6 @@ export default function ConfigPage() {
       "forward_compact_mode",
     )}`,
     notifications: tr("Telegram 渠道与管理员登录通知"),
-    backup: tr("下载面板数据或迁移到新面板"),
     security: `${tr("启用验证码")} ${onOff("captcha_enabled")}`,
   };
 
@@ -974,7 +970,6 @@ export default function ConfigPage() {
     appearance: tr("常规"),
     security: tr("安全"),
     notifications: tr("安全"),
-    backup: tr("常规"),
   };
 
   const navItems = SECTIONS.map(([key, title]) => ({
@@ -1071,13 +1066,6 @@ export default function ConfigPage() {
         {isAdmin() && (
           <NotificationSettings panelName={configs.app_name || "NATR"} />
         )}
-      </ConfigSection>
-      <ConfigSection
-        {...sectionProps("backup")}
-        summary={summaries.backup}
-        title={tr("数据备份与恢复")}
-      >
-        {isAdmin() && <PanelBackupSettings />}
       </ConfigSection>
     </div>
   );

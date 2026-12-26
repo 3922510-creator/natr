@@ -82,11 +82,8 @@ func (p OriginPolicy) CORS(next http.Handler) http.Handler {
 		if origin := r.Header.Get("Origin"); origin != "" {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
 			w.Header().Set("Access-Control-Allow-Credentials", "true")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Idempotency-Key, X-NATR-Browser, X-NATR-Restore")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Idempotency-Key, X-NATR-Browser")
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-			if r.URL.Path == "/api/v1/config/backup/download" {
-				w.Header().Set("Access-Control-Expose-Headers", "Content-Disposition, X-NATR-Backup-Notice")
-			}
 		}
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)

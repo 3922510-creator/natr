@@ -52,7 +52,6 @@ type Handler struct {
 	forwardSaveVersion    atomic.Uint64
 	forwardPortMu         sync.Mutex
 	forwardCleanupMu      sync.Mutex
-	panelBackupMu         sync.Mutex
 	realmDNS              realmDNSCache
 	filterReports         sync.Map // node ID -> last protocol filter report
 	nodeLocksMu           sync.Mutex
@@ -180,8 +179,6 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("/api/v1/config/list", h.getConfigs)
 	mux.HandleFunc("/api/v1/config/update", h.updateConfigs)
 	mux.HandleFunc("/api/v1/config/update-single", h.updateSingleConfig)
-	mux.HandleFunc("POST /api/v1/config/backup/download", h.downloadPanelBackup)
-	mux.HandleFunc("POST /api/v1/config/backup/restore", h.restorePanelBackup)
 	mux.HandleFunc("/api/v1/captcha/check", h.checkCaptcha)
 	mux.HandleFunc("/api/v1/user/updatePassword", h.updatePassword)
 	mux.HandleFunc("/api/v1/user/list", h.userList)
