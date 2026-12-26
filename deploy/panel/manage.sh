@@ -8,7 +8,7 @@ self=$(realpath -- "${BASH_SOURCE[0]}")
 default=install
 [[ ${0##*/} != natr ]] || default=menu
 fail() { printf '%s\n' "$*" >&2; exit 1; }
-usage() { printf '%s\n' '用法：natr [menu|install|update|uninstall|reset-admin|domain]'; }
+usage() { printf '%s\n' '用法：natr [menu|status|install|update|uninstall|reset-admin|domain]'; }
 
 panel=/opt/natr
 unit=/etc/systemd/system/natr.service
@@ -34,6 +34,43 @@ healthy() {
   done
   return 1
 }
+show_status() {
+  local properties load=unknown active=unknown key value version_text=未记录 status
+  if properties=$(systemctl show --property=LoadState,ActiveState natr.service 2>/dev/null); then
+    while IFS='=' read -r key value; do
+      case $key in
+        LoadState) load=$value ;;
+        ActiveState) active=$value ;;
+      esac
+    done <<< "$properties"
+  fi
+  if [[ -f $panel/version && ! -L $panel/version ]]; then
+    value=$(cat -- "$panel/version" 2>/dev/null) || value=
+    if [[ $value =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then version_text=$value; fi
+  fi
+  case $active:$load in
+    active:*)
+      if [[ $(curl -q --noproxy '*' -fsS --max-time 2 http://127.0.0.1:6365/flow/test 2>/dev/null) == test ]]; then
+        status='运行中（本机健康检查通过）'
+      else
+        status='已启动（本机健康检查未通过）'
+      fi ;;
+    failed:*) status='启动失败' ;;
+    activating:*) status='启动中' ;;
+    deactivating:*) status='停止中' ;;
+    inactive:not-found)
+      if [[ -e $panel || -e $unit ]]; then
+        status='安装不完整（未找到服务）'
+      elif [[ -e $state || -e ${config%/*} ]]; then
+        status='未安装（有旧数据，安装时可确认清空）'; version_text='—'
+      else
+        status='未安装'; version_text='—'
+      fi ;;
+    inactive:*) status='已安装，未运行' ;;
+    *) status='无法确认（无法读取 systemd 状态）' ;;
+  esac
+  printf '面板状态：%s\n已安装版本：%s\n' "$status" "$version_text"
+}
 fetch_bundle() {
   local tag=$1 arch asset file base
   [[ $(uname -s) == Linux ]] || fail '仅支持 Linux。'
@@ -52,13 +89,16 @@ fetch_bundle() {
 (( $# <= 1 )) || { usage >&2; exit 2; }
 case ${1:-$default} in
   --help|-h) usage; exit 0 ;;
+  status) show_status; exit 0 ;;
   menu|install|update|uninstall|reset-admin|domain) action=${1:-$default} ;;
   *) usage >&2; exit 2 ;;
 esac
 { exec {tty}<>/dev/tty; } 2>/dev/null || fail '请在交互式 SSH 终端执行（远程传入命令时使用 ssh -t）。'
 if [[ $action == menu ]]; then
   while true; do
-    prompt $'\nNATR 管理\n1) 安装面板\n2) 更新面板\n3) 卸载面板（保留数据）\n4) 修改管理员账号和密码\n5) 管理 Caddy 域名\n0) 退出\n请选择：'
+    prompt $'\nNATR 管理\n'
+    show_status >&"$tty"
+    prompt $'\n1) 安装面板（支持清空重装）\n2) 更新面板\n3) 卸载面板（保留数据）\n4) 修改管理员账号和密码\n5) 管理 Caddy 域名\n0) 退出\n请选择：'
     IFS= read -r choice <&"$tty" || exit 0
     case $choice in
       1) next=install ;; 2) next=update ;; 3) next=uninstall ;;

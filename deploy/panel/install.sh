@@ -43,14 +43,30 @@ done
 [[ -s $dir/natr.service && -s $dir/Caddyfile.example ]] || fail '缺少部署模板。'
 exec 9>/run/lock/natr-panel-deploy.lock
 flock -n 9 || fail '另一个 NATR 部署正在运行。'
-for path in /opt/natr /etc/natr /var/lib/natr /etc/systemd/system/natr.service; do
-  [[ ! -e $path && ! -L $path ]] || fail "发现 $path：只支持新装，不覆盖现有部署。"
+for path in /opt/natr /etc/systemd/system/natr.service; do
+  [[ ! -e $path && ! -L $path ]] || fail '已有 NATR 面板程序或服务，请使用更新功能；安装不覆盖运行中的部署。'
 done
-[[ $(systemctl show -p LoadState --value natr.service) == not-found ]] || fail '已有 NATR systemd 服务。'
-if getent passwd natr >/dev/null || getent group natr >/dev/null; then fail '已有 natr 账号或组，不复用。'; fi
+[[ $(systemctl show -p LoadState --value natr.service) == not-found &&
+   $(systemctl show -p ActiveState --value natr.service) == inactive ]] || fail '已有 NATR systemd 服务。'
+account=$(getent passwd natr || true)
+group=$(getent group natr || true)
+reinstall=0
+if [[ -e /etc/natr || -L /etc/natr || -e /var/lib/natr || -L /var/lib/natr || -n $account || -n $group ]]; then
+  ((with_caddy)) || fail '发现 NATR 卸载残留；请通过一键安装进入清空重装。'
+  [[ -d /etc/natr && ! -L /etc/natr && -d /var/lib/natr && ! -L /var/lib/natr &&
+     -f /etc/natr/panel.env && ! -L /etc/natr/panel.env &&
+     -f /var/lib/natr/natr.db && ! -L /var/lib/natr/natr.db ]] || fail '残留不是标准 NATR 原生安装，未清理任何数据。'
+  grep -Fxq 'DB_PATH=/var/lib/natr/natr.db' /etc/natr/panel.env || fail '检测到自定义数据库路径，未清理任何数据。'
+  IFS=: read -r name _ uid gid _ home shell <<< "$account"
+  IFS=: read -r group_name _ group_id _ <<< "$group"
+  [[ $name == natr && $group_name == natr && $uid =~ ^[1-9][0-9]*$ && $gid == "$group_id" &&
+     $home == /var/lib/natr && $shell == */nologin &&
+     $(stat -c '%u:%g' /var/lib/natr) == "$uid:$gid" && $(stat -c %u /etc/natr) == 0 ]] || fail 'NATR 系统账号或目录归属不符，未清理任何数据。'
+  reinstall=1
+fi
 
 if ((with_caddy)); then
-  { exec {tty}>/dev/tty; } 2>/dev/null || fail '自动安装需从交互式终端运行。'
+  { exec {tty}<>/dev/tty; } 2>/dev/null || fail '自动安装需从交互式终端运行。'
   [[ -d /run/systemd/system ]] || fail '系统未使用 systemd 启动。'
   getent ahosts "$host" >/dev/null || fail '域名尚未解析，请先配置 DNS。'
   packages=()
@@ -85,7 +101,24 @@ fi
 
 # The low-level installer remains available for manual reverse proxy setup.
 secret=$(openssl rand -hex 32)
-useradd --system --user-group --home-dir /var/lib/natr --no-create-home --shell /usr/sbin/nologin natr
+if ((reinstall)); then
+  # Delete only known files; never recursively delete a directory that might
+  # hold custom data, a mount, or a previous backup.
+  for path in /etc/natr/* /etc/natr/.[!.]* /etc/natr/..?* /var/lib/natr/* /var/lib/natr/.[!.]* /var/lib/natr/..?*; do
+    [[ -e $path || -L $path ]] || continue
+    case $path in
+      /etc/natr/panel.env|/etc/natr/Caddyfile|/etc/natr/Caddyfile.before-install|/var/lib/natr/natr.db|/var/lib/natr/natr.db-wal|/var/lib/natr/natr.db-shm|/var/lib/natr/natr.db-journal|/var/lib/natr/initial-admin-credentials.txt)
+        [[ -f $path && ! -L $path ]] || fail "发现非普通文件 $path，未清理任何数据。" ;;
+      *) fail "发现自定义文件或备份 $path，请先手动移出，未清理任何数据。" ;;
+    esac
+  done
+  printf '%s' '检测到已卸载的 NATR。将永久清除旧面板的账号、规则、数据库和配置，生成新登录凭据。不会卸载 Agent 或删除既有恢复点。确认清空重装？输入 y / n：' >&"$tty"
+  IFS= read -r answer <&"$tty" || exit 1
+  [[ $answer == y ]] || { echo '已取消，未清理任何数据。'; exit 0; }
+  rm -f -- /etc/natr/{panel.env,Caddyfile,Caddyfile.before-install} /var/lib/natr/{natr.db,natr.db-wal,natr.db-shm,natr.db-journal,initial-admin-credentials.txt}
+else
+  useradd --system --user-group --home-dir /var/lib/natr --no-create-home --shell /usr/sbin/nologin natr
+fi
 install -d -m 0755 /opt/natr /etc/natr
 install -d -o natr -g natr -m 0700 /var/lib/natr
 install -m 0755 "$release/paneld" /opt/natr/paneld
@@ -103,12 +136,21 @@ for ((i=0; i<15; i++)); do
 done
 ((i < 15)) || fail '面板未通过健康检查。安装文件已保留，请查看 journalctl -u natr.service。'
 creds=/var/lib/natr/initial-admin-credentials.txt
-if [[ -f $dir/manage.sh && ! -e /usr/local/bin/natr && ! -L /usr/local/bin/natr ]]; then
-  install -m 0755 -- "$dir/manage.sh" /usr/local/bin/natr
+installed_version=
+if [[ -f $dir/manage.sh ]]; then
   installed_version=$(sed -nE 's/^version=([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' "$dir/manage.sh")
   [[ -z $installed_version ]] || printf '%s\n' "$installed_version" > /opt/natr/version
-  echo '在 SSH 终端输入 natr 可打开管理菜单。'
+  entry=/usr/local/bin/natr
+  if [[ ! -L $entry ]] && { [[ ! -e $entry ]] || { [[ -f $entry ]] && grep -Fxq 'repo=3922510-creator/natr' "$entry"; }; }; then
+    tmp_entry=$(mktemp /usr/local/bin/.natr.XXXXXX)
+    if ! install -m 0755 -- "$dir/manage.sh" "$tmp_entry" || ! mv -fT -- "$tmp_entry" "$entry"; then
+      rm -f -- "$tmp_entry"
+      fail '安装 natr 命令失败。'
+    fi
+    echo '在 SSH 终端输入 natr 可打开管理菜单。'
+  fi
 fi
+printf '面板状态：运行中（本机健康检查通过）\n已安装版本：%s\n' "${installed_version:-未记录}"
 if ((!with_caddy)); then
   printf '%s\n' '本机面板健康检查通过。将 /etc/natr/Caddyfile 导入 Caddy 后才会对外开放。' \
     "首次登录信息在 $creds，登录后立即更换。"

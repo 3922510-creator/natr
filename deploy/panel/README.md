@@ -34,7 +34,9 @@ sudo bash deploy/panel/install.sh /path/to/natr-panel-bundle panel.example.com
 
 ## SSH 管理菜单
 
-新版安装完成后，在 SSH 输入 `natr`（或 `sudo natr`）打开菜单：安装、更新、卸载、修改管理员账号和密码、管理 Caddy 域名。也可直接执行 `natr update`、`natr uninstall`、`natr reset-admin` 或 `natr domain`。
+新版安装完成后，在 SSH 输入 `natr`（或 `sudo natr`）打开菜单：安装、更新、卸载、修改管理员账号和密码、管理 Caddy 域名。菜单显示面板状态及已安装版本，也可运行 `natr status` 单独查看。没有版本记录的老安装显示「未记录」。
+
+- **清空重装**：按菜单卸载标准原生面板后，再选「安装面板」。识别到标准卸载残留时，会在清除旧数据库和配置前单独确认。新装使用全新账号和规则，不重启或卸载 Agent；旧节点如需接回新面板，须重新配置。不会清理自定义文件、旧恢复点或其他 Caddy 站点。
 
 - **更新**：下载最新正式发布的同架构包并校验，备份 SQLite 后更新前后端。面板会短暂重启，Agent 不重启。旧安装可先下载最新版面板包，在解压目录执行 `sudo bash installer/manage.sh update`；成功后会装上 `natr` 命令。更新需要 `sqlite3`。
 - **修改凭据**：仅修改标准 SQLite 安装的初始管理员。账号留空则保留，密码输入不回显，已登录会话会失效，不会关闭两步验证。
