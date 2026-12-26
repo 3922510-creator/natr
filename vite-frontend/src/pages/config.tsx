@@ -105,8 +105,8 @@ const CONFIG_ITEMS: ConfigItem[] = [
   },
   {
     key: "hide_footer_brand",
-    label: "隐藏底部 FLZX 版权",
-    description: "开启后页面底部不再显示 Powered by FLZX",
+    label: "隐藏底部 NATR 版权",
+    description: "开启后页面底部不再显示 Powered by NATR",
     type: "switch",
   },
   {
@@ -1064,7 +1064,7 @@ export default function ConfigPage() {
         title={tr("通知")}
       >
         {isAdmin() && (
-          <NotificationSettings panelName={configs.app_name || "FLZX"} />
+          <NotificationSettings panelName={configs.app_name || "NATR"} />
         )}
       </ConfigSection>
     </div>

@@ -30,7 +30,7 @@ test("same-origin default does not allow arbitrary WebSocket destinations", () =
 test("API base and WebView origins affect both headers, without duplicating hosts", () => {
   const output = renderNginx(template, {
     VITE_API_BASE: "https://API.example.org:8443/panel",
-    FLZX_TRUSTED_PANEL_ORIGINS:
+    NATR_TRUSTED_PANEL_ORIGINS:
       "https://api.example.org:8443, https://other.example.org:443/",
   });
   const expected =
@@ -55,7 +55,7 @@ test("untrusted or malformed origins stop the build", () => {
   }
   for (const value of ["https://example.org/path", "https://example.org,ws:"]) {
     assert.throws(() =>
-      renderNginx(template, { FLZX_TRUSTED_PANEL_ORIGINS: value }),
+      renderNginx(template, { NATR_TRUSTED_PANEL_ORIGINS: value }),
     );
   }
   assert.throws(() => renderNginx("", {}));

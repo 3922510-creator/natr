@@ -11,7 +11,7 @@ import (
 	"syscall"
 	"time"
 
-	"flzx-agent/internal/tcpfilter"
+	"natr-agent/internal/tcpfilter"
 )
 
 const (
@@ -110,7 +110,7 @@ func (p *process) supervise() {
 		p.lastErr = msg
 		p.restarts++
 		p.mu.Unlock()
-		p.logs.add("[flzx] " + msg)
+		p.logs.add("[natr] " + msg)
 
 		if time.Since(began) > stableAfter {
 			backoff = time.Second

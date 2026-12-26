@@ -4,8 +4,8 @@ import { Shield, UserRound, X } from "lucide-react";
 import { getDemoRole, switchDemoRole, type DemoRole } from "@/demo";
 import { useI18n } from "@/i18n";
 
-const DOCS = "https://github.com/shanyang242/flzx";
-const REPO = "https://github.com/shanyang242/flzx";
+const DOCS = "https://github.com/3922510-creator/natr";
+const REPO = "https://github.com/3922510-creator/natr";
 
 /** The demo's floating note: role switch and install link. */
 export function DemoBanner() {
@@ -28,7 +28,7 @@ export function DemoBanner() {
   return (
     <div className="fixed bottom-[calc(5rem+var(--safe-area-bottom))] right-3 z-40 w-[min(21rem,calc(100vw-24px))] rounded-2xl border border-divider bg-content1/95 p-3.5 text-xs shadow-xl backdrop-blur-md lg:bottom-4">
       <div className="mb-1.5 flex items-center justify-between gap-2">
-        <span className="text-sm font-semibold">{t("FLZX 在线演示")}</span>
+        <span className="text-sm font-semibold">{t("NATR 在线演示")}</span>
         <div className="flex items-center gap-1">
           <button
             aria-label={t("收起")}
@@ -79,7 +79,7 @@ export function DemoBanner() {
           rel="noreferrer"
           target="_blank"
         >
-          {t("安装 FLZX")}
+          {t("安装 NATR")}
         </a>
         <a
           className="flex items-center justify-center rounded-lg border border-divider px-3 py-1.5 font-medium text-default-600 transition-colors hover:bg-default-100 hover:text-foreground"

@@ -4,8 +4,8 @@
 # release), the images and the install commands.
 #
 # Usage: release-notes.sh VERSION REPO IMAGE_PREFIX [SHA] [COMPONENT]
-#   REPO          owner/name, e.g. shanyang242/flzx
-#   IMAGE_PREFIX  registry/owner, e.g. ghcr.io/shanyang242
+#   REPO          owner/name, e.g. 3922510-creator/natr
+#   IMAGE_PREFIX  registry/owner, e.g. ghcr.io/3922510-creator
 #   SHA           the commit being released (default HEAD)
 set -euo pipefail
 
@@ -61,8 +61,8 @@ echo
 echo '```bash'
 for part in backend frontend agent; do
   if [[ "$COMPONENT" == full || "$COMPONENT" == "$part" ]]; then
-    image="flzx-panel-$part"
-    if [[ "$part" == agent ]]; then image="flzx-agent"; fi
+    image="natr-panel-$part"
+    if [[ "$part" == agent ]]; then image="natr-agent"; fi
     echo "docker pull $IMAGE_PREFIX/$image:$VERSION"
   fi
 done
@@ -70,16 +70,16 @@ echo '```'
 echo
 case "$COMPONENT" in
   frontend|backend)
-    echo "在部署目录使用本次发布的 Compose 文件，保留原有 \`.env\` 配置，单独设置 \`FLZX_${COMPONENT^^}_VERSION=$VERSION\`。"
+    echo "在部署目录使用本次发布的 Compose 文件，保留原有 \`.env\` 配置，单独设置 \`NATR_${COMPONENT^^}_VERSION=$VERSION\`。"
     echo
     echo '```bash'
     echo "docker compose -f docker-compose-v4.yml up -d --no-deps --pull always $COMPONENT"
     echo '```'
     ;;
   agent|full)
-    echo "安装脚本对应 \`FLZX_AGENT_VERSION=$tag\`。"
+    echo "安装脚本对应 \`NATR_AGENT_VERSION=$tag\`。"
     if [[ -n "${INSTALL_SHA:-}" ]]; then
-      echo "校验值为 \`FLZX_INSTALL_SCRIPT_SHA256=$INSTALL_SHA\`。"
+      echo "校验值为 \`NATR_INSTALL_SCRIPT_SHA256=$INSTALL_SHA\`。"
     fi
     ;;
 esac

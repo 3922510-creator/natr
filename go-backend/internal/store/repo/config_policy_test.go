@@ -40,7 +40,7 @@ func TestConfigPolicyHelpers(t *testing.T) {
 	}
 
 	input := map[string]string{
-		"app_name":              "FLZX",
+		"app_name":              "NATR",
 		"cloudflare_secret_key": "secret-cloudflare",
 		"jwt_secret":            "secret-jwt",
 		"cloudflare_site_key":   "site-key",
@@ -49,7 +49,7 @@ func TestConfigPolicyHelpers(t *testing.T) {
 	if len(filtered) != 2 {
 		t.Fatalf("expected 2 non-sensitive configs, got %d", len(filtered))
 	}
-	if filtered["app_name"] != "FLZX" || filtered["cloudflare_site_key"] != "site-key" {
+	if filtered["app_name"] != "NATR" || filtered["cloudflare_site_key"] != "site-key" {
 		t.Fatalf("unexpected filtered configs: %+v", filtered)
 	}
 	if _, ok := filtered["jwt_secret"]; ok {

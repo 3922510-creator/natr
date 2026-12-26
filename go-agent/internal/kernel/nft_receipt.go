@@ -93,7 +93,7 @@ func meterMarker(out []byte) (string, error) {
 		if len(fields) < 3 || fields[0] != "chain" {
 			continue
 		}
-		if id, ok := strings.CutPrefix(strings.Trim(fields[1], `"`), "flzx_tx_"); ok {
+		if id, ok := strings.CutPrefix(strings.Trim(fields[1], `"`), "natr_tx_"); ok {
 			if marker != "" || id == "" {
 				return "", errors.New("nft 计量表标记异常")
 			}

@@ -136,7 +136,7 @@ func TestNftSyncPreservesTableAndEpochOnCounterReadError(t *testing.T) {
 
 	// Recovery still inherits surviving counters and keeps original epoch.
 	ctrl.listCountersErr = nil
-	ctrl.listOut = `table inet flzx_kernel {
+	ctrl.listOut = `table inet natr_kernel {
 	counter in_101_tcp {
 		packets 12 bytes 4096
 	}
@@ -176,15 +176,15 @@ func TestNftSyncPreservesTableAndEpochOnCounterParseError(t *testing.T) {
 	}{
 		{
 			name: "malformed byte value",
-			raw:  "table inet flzx_kernel {\n\tcounter in_101_tcp {\n\t\tpackets 1 bytes bad\n\t}\n}\n",
+			raw:  "table inet natr_kernel {\n\tcounter in_101_tcp {\n\t\tpackets 1 bytes bad\n\t}\n}\n",
 		},
 		{
 			name: "truncated counter block",
-			raw:  "table inet flzx_kernel {\n\tcounter in_101_tcp {\n",
+			raw:  "table inet natr_kernel {\n\tcounter in_101_tcp {\n",
 		},
 		{
 			name: "counter block without bytes",
-			raw:  "table inet flzx_kernel {\n\tcounter in_101_tcp {\n\t}\n}\n",
+			raw:  "table inet natr_kernel {\n\tcounter in_101_tcp {\n\t}\n}\n",
 		},
 		{
 			name: "unexpected garbage output",
@@ -263,7 +263,7 @@ func TestManagerNftSyncErrorRetentionAndStatusPriority(t *testing.T) {
 	if st.NftSyncPending || st.NftError != "" {
 		t.Fatalf("initial apply must not be pending: %+v", st)
 	}
-	ctrl.listOut = `table inet flzx_kernel {
+	ctrl.listOut = `table inet natr_kernel {
 	counter in_101_tcp {
 		packets 10 bytes 4096
 	}
@@ -390,7 +390,7 @@ func TestManagerNftSyncPendingPriorityWhenPortsEmpty(t *testing.T) {
 
 	// Retry KernelApply flushes the final snapshot, drops the table, and clears pending.
 	ctrl.listCountersErr = nil
-	ctrl.listOut = `table inet flzx_kernel {
+	ctrl.listOut = `table inet natr_kernel {
 	counter in_101_tcp {
 		packets 20 bytes 8192
 	}
@@ -433,7 +433,7 @@ func TestManagerNftSyncErrorAndDeniedPermissionKeepKernelServing(t *testing.T) {
 		if err != nil || !st.Running {
 			t.Fatalf("initial apply: %+v %v", st, err)
 		}
-		ctrl.listOut = `table inet flzx_kernel {
+		ctrl.listOut = `table inet natr_kernel {
 	counter in_101_tcp {
 		packets 2 bytes 512
 	}
@@ -564,7 +564,7 @@ func TestManagerApplyNewCountersZeroBaseline(t *testing.T) {
 	}
 
 	// 3. Updating rules returns ONLY newly added rule 103, not preserved non-zero 101 or preserved zero 102 tcp.
-	ctrl.listOut = `table inet flzx_kernel {
+	ctrl.listOut = `table inet natr_kernel {
 	counter in_101_tcp {
 		packets 12 bytes 4096
 	}
@@ -607,7 +607,7 @@ func TestManagerApplyNewCountersZeroBaseline(t *testing.T) {
 	}
 
 	// 4. Adding a new protocol (udp) to existing rule 102 returns ONLY the newly created udp counters.
-	ctrl.listOut = `table inet flzx_kernel {
+	ctrl.listOut = `table inet natr_kernel {
 	counter in_101_tcp {
 		packets 14 bytes 5000
 	}
@@ -646,7 +646,7 @@ func TestManagerApplyNewCountersZeroBaseline(t *testing.T) {
 	}
 
 	// 5. Removing rule 102 without adding rules returns empty NewCounters.
-	ctrl.listOut = `table inet flzx_kernel {
+	ctrl.listOut = `table inet natr_kernel {
 	counter in_101_tcp {
 		packets 14 bytes 5000
 	}
@@ -707,7 +707,7 @@ func TestManagerApplyNewCountersZeroBaseline(t *testing.T) {
 	}
 
 	// 7. Clearing all ports emits no NewCounters.
-	ctrl.listOut = `table inet flzx_kernel {
+	ctrl.listOut = `table inet natr_kernel {
 	counter in_101_tcp {
 		packets 1 bytes 50
 	}
@@ -756,7 +756,7 @@ func TestManagerApplyFailedStartupOmitsNewCounters(t *testing.T) {
 		t.Fatalf("initial apply: %+v %v", st, err)
 	}
 
-	ctrl.listOut = `table inet flzx_kernel {
+	ctrl.listOut = `table inet natr_kernel {
 	counter in_101_tcp {
 		packets 2 bytes 256
 	}
@@ -815,7 +815,7 @@ func TestManagerApplySnapshotCounters(t *testing.T) {
 			t.Fatal("expected SnapshotCounters=true after JSON unmarshal")
 		}
 
-		ctrl.listOut = `table inet flzx_kernel {
+		ctrl.listOut = `table inet natr_kernel {
 	counter in_101_tcp {
 		packets 12 bytes 4096
 	}
@@ -870,7 +870,7 @@ func TestManagerApplySnapshotCounters(t *testing.T) {
 
 		// Parse failure on unchanged snapshot must also keep NftSyncPending set.
 		ctrl.listCountersErr = nil
-		ctrl.listOut = "table inet flzx_kernel {\n\tcounter in_101_tcp {\n\t\tpackets 1 bytes bad\n\t}\n}\n"
+		ctrl.listOut = "table inet natr_kernel {\n\tcounter in_101_tcp {\n\t\tpackets 1 bytes bad\n\t}\n}\n"
 		st, err = m.Apply(req)
 		if err != nil {
 			t.Fatalf("snapshot parse error must not fail apply: %v", err)
@@ -880,7 +880,7 @@ func TestManagerApplySnapshotCounters(t *testing.T) {
 		}
 
 		// Recovery retry (even without re-passing SnapshotCounters) flushes pending snapshot and clears pending.
-		ctrl.listOut = `table inet flzx_kernel {
+		ctrl.listOut = `table inet natr_kernel {
 	counter in_101_tcp {
 		packets 15 bytes 5000
 	}
@@ -931,7 +931,7 @@ func TestManagerApplySnapshotCounters(t *testing.T) {
 		origEpoch := m.nft.state.Epoch
 		origRuleEpoch := m.nft.state.RuleEpochs[101]
 
-		ctrl.listOut = `table inet flzx_kernel {
+		ctrl.listOut = `table inet natr_kernel {
 	counter in_101_tcp {
 		packets 20 bytes 6000
 	}
@@ -940,7 +940,7 @@ func TestManagerApplySnapshotCounters(t *testing.T) {
 	}
 }
 `
-		ctrl.afterApplyListOut = `table inet flzx_kernel {
+		ctrl.afterApplyListOut = `table inet natr_kernel {
 	counter in_101_tcp {
 		packets 99 bytes 99999
 	}
@@ -996,7 +996,7 @@ func TestManagerApplySnapshotCounters(t *testing.T) {
 			t.Fatal(err)
 		}
 		req.SnapshotCounters = true
-		ctrl.listOut = "table inet flzx_kernel {}"
+		ctrl.listOut = "table inet natr_kernel {}"
 		assertPending := func() {
 			t.Helper()
 			st, err := m.Apply(req)
@@ -1006,7 +1006,7 @@ func TestManagerApplySnapshotCounters(t *testing.T) {
 		}
 		assertPending()
 		m.nft.state.Epoch = ""
-		ctrl.listOut = "table inet flzx_kernel {\n counter in_101_tcp {\n packets 1 bytes 10\n }\n}\n"
+		ctrl.listOut = "table inet natr_kernel {\n counter in_101_tcp {\n packets 1 bytes 10\n }\n}\n"
 		assertPending()
 		req.Ports = append(req.Ports, Port{InboundID: 102, Port: 20002, Network: "tcp"})
 		assertPending()
@@ -1014,7 +1014,7 @@ func TestManagerApplySnapshotCounters(t *testing.T) {
 
 	t.Run("initial table creation with snapshotCounters does not read new table", func(t *testing.T) {
 		ctrl := stubNftController(t)
-		ctrl.afterApplyListOut = `table inet flzx_kernel {
+		ctrl.afterApplyListOut = `table inet natr_kernel {
 	counter in_201_tcp {
 		packets 5 bytes 1234
 	}

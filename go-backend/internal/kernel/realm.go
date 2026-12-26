@@ -259,7 +259,7 @@ func RenderRealm(endpoints []RealmEndpoint) (Rendered, error) {
 				SendProxyV1: !e.AcceptProxy && e.SendProxy > 0,
 				IPHash:      e.IPHash && len(e.Remotes) > 1,
 			})
-			e.Listen = "127.0.0.1:{FLZX_TCP}"
+			e.Listen = "127.0.0.1:{NATR_TCP}"
 			e.AcceptProxy = e.AcceptProxy || e.SendProxy > 0
 		}
 		fmt.Fprintf(&b, "\n[[endpoints]]\n# forward %d\nlisten = %s\nremote = %s\n", e.ForwardID, tomlString(e.Listen), tomlString(e.Remotes[0]))

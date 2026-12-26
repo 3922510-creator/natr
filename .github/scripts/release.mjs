@@ -3,9 +3,9 @@ import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 const images = {
-  frontend: "flzx-panel-frontend",
-  backend: "flzx-panel-backend",
-  agent: "flzx-agent",
+  frontend: "natr-panel-frontend",
+  backend: "natr-panel-backend",
+  agent: "natr-agent",
 };
 const components = Object.keys(images);
 const digestPattern = /^sha256:[0-9a-f]{64}$/;
@@ -66,10 +66,10 @@ export function compose(template, component, version, base, owner) {
   if (component === "agent") throw new Error("Agent releases have no panel Compose file");
   checkVersion(version);
   checkVersion(base);
-  let yaml = template.replaceAll("ghcr.io/shanyang242/", "ghcr.io/" + owner + "/");
+  let yaml = template.replaceAll("ghcr.io/3922510-creator/", "ghcr.io/" + owner + "/");
   for (const name of ["frontend", "backend"]) {
     const pin = component === "full" || component === name ? version : base;
-    const prefix = "${FLZX_" + name.toUpperCase() + "_VERSION:-${FLZX_VERSION:-";
+    const prefix = "${NATR_" + name.toUpperCase() + "_VERSION:-${NATR_VERSION:-";
     const image = "ghcr.io/" + owner + "/" + images[name] + ":";
     yaml = yaml.replaceAll(prefix + "latest}}", prefix + pin + "}}")
                .replaceAll(prefix + "dev}}", prefix + pin + "}}");
@@ -169,7 +169,7 @@ export function frontendChanges(changelog, version) {
 }
 
 export function refreshNotes(body, changes, env) {
-  const marker = "<!-- flzx-frontend -->";
+  const marker = "<!-- natr-frontend -->";
   const original = body.replace(/\r\n/g, "\n").split(marker).at(-1).trimStart();
   const source = "https://github.com/" + env.GITHUB_REPOSITORY + "/tree/" + env.GITHUB_SHA + "/vite-frontend";
   return [

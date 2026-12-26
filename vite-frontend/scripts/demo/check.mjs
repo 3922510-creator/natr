@@ -1,5 +1,5 @@
 // Checks the built online demo the way a visitor sees it: serves the build
-// under /flzx/demo/, opens every page in headless Chrome as admin and user,
+// under /natr/demo/, opens every page in headless Chrome as admin and user,
 // and fails on page errors, pages that bounce to the login
 // screen, and API calls the recording doesn't answer ("[demo] not
 // recorded", see README.md). No dependencies: Chrome DevTools Protocol over
@@ -14,7 +14,7 @@ import os from "node:os";
 import path from "node:path";
 
 const dir = path.resolve(process.argv[2] || "dist-demo");
-const BASE = "/flzx/demo/";
+const BASE = "/natr/demo/";
 const ADMIN_PAGES = ["dashboard", "node", "forward", "tunnel", "user", "config", "profile"];
 const USER_PAGES = ["dashboard", "forward", "profile"];
 const SETTLE_MS = 2500;
@@ -301,7 +301,7 @@ await page("Emulation.clearDeviceMetricsOverride");
 
 // Switch to normal user demo session (xiaoming) and verify user portal pages.
 await evaluate(`(() => {
-  localStorage.setItem("flzx-demo-role","user");
+  localStorage.setItem("natr-demo-role","user");
 })()`);
 await page("Page.reload");
 await sleep(SETTLE_MS);

@@ -750,7 +750,7 @@ export async function executeDiagnosisStreamFetch<TItem = DiagnosisEntry>({
       headers: {
         "Content-Type": "application/json",
         Accept: "application/x-ndjson, application/json",
-        "X-FLZX-Browser": "1",
+        "X-NATR-Browser": "1",
       },
       body: JSON.stringify(body),
       signal: mergedSignal,

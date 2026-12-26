@@ -30,10 +30,10 @@ type Fixtures = {
 };
 
 export function getDemoRole(): DemoRole {
-  return localStorage.getItem("flzx-demo-role") === "user" ? "user" : "admin";
+  return localStorage.getItem("natr-demo-role") === "user" ? "user" : "admin";
 }
 export function switchDemoRole(role: DemoRole) {
-  localStorage.setItem("flzx-demo-role", role);
+  localStorage.setItem("natr-demo-role", role);
   // Demo uses HashRouter: move to the role's home route and reload to reset caches.
   window.location.hash = "#/dashboard";
   window.location.reload();
@@ -262,18 +262,18 @@ async function answer(config: InternalAxiosRequestConfig) {
   }
 
   if (bare === "node/install") {
-    const addr = "https://panel.demo.flzx.dev";
+    const addr = "https://panel.demo.natr.dev";
     const secret = "demo8f2c4a9e1b7d3f6a0c5e2b8d4f1a";
     const makeDocker = (priv: boolean) =>
-      `sh -c 'set -eu\nname=flzx-agent\ndata=/etc/flzx-agent\nimage=ghcr.io/shanyang242/flzx-agent:latest\ndocker pull "$image"\ndocker rm -f "$name" 2>/dev/null || true\ndocker run --rm -v "$data:/etc/flzx-agent" --entrypoint /bin/sh "$image" -c "rm -f /etc/flzx-agent/.uninstalled"\ndocker run -d --name "$name" --restart unless-stopped \\\n  --network host --cap-add NET_ADMIN${priv ? " --privileged" : ""} \\\n  -v "$data:/etc/flzx-agent" \\\n  -e FLZX_AGENT_ADDR="${addr}" \\\n  -e FLZX_AGENT_SECRET="${secret}" "$image"'`;
+      `sh -c 'set -eu\nname=natr-agent\ndata=/etc/natr-agent\nimage=ghcr.io/3922510-creator/natr-agent:latest\ndocker pull "$image"\ndocker rm -f "$name" 2>/dev/null || true\ndocker run --rm -v "$data:/etc/natr-agent" --entrypoint /bin/sh "$image" -c "rm -f /etc/natr-agent/.uninstalled"\ndocker run -d --name "$name" --restart unless-stopped \\\n  --network host --cap-add NET_ADMIN${priv ? " --privileged" : ""} \\\n  -v "$data:/etc/natr-agent" \\\n  -e NATR_AGENT_ADDR="${addr}" \\\n  -e NATR_AGENT_SECRET="${secret}" "$image"'`;
     const makeCompose = (priv: boolean) =>
-      `(set -eu\numask 077\nmkdir -p /opt/docker/flzx-agent\ncat <<'EOF' > /opt/docker/flzx-agent/docker-compose.yaml.new\nservices:\n  flzx-agent:\n    image: ghcr.io/shanyang242/flzx-agent:latest\n    container_name: flzx-agent\n    restart: unless-stopped\n    network_mode: host\n    cap_add:\n      - NET_ADMIN\n${priv ? "    privileged: true\n" : ""}    volumes:\n      - /etc/flzx-agent:/etc/flzx-agent\n    environment:\n      FLZX_AGENT_ADDR: "${addr}"\n      FLZX_AGENT_SECRET: "${secret}"\nEOF\ncd /opt/docker/flzx-agent\ndocker compose -f docker-compose.yaml.new pull\nmv docker-compose.yaml.new docker-compose.yaml\ndocker compose run --rm --no-deps --entrypoint /bin/sh flzx-agent -c "rm -f /etc/flzx-agent/.uninstalled"\ndocker compose up -d\n)`;
+      `(set -eu\numask 077\nmkdir -p /opt/docker/natr-agent\ncat <<'EOF' > /opt/docker/natr-agent/docker-compose.yaml.new\nservices:\n  natr-agent:\n    image: ghcr.io/3922510-creator/natr-agent:latest\n    container_name: natr-agent\n    restart: unless-stopped\n    network_mode: host\n    cap_add:\n      - NET_ADMIN\n${priv ? "    privileged: true\n" : ""}    volumes:\n      - /etc/natr-agent:/etc/natr-agent\n    environment:\n      NATR_AGENT_ADDR: "${addr}"\n      NATR_AGENT_SECRET: "${secret}"\nEOF\ncd /opt/docker/natr-agent\ndocker compose -f docker-compose.yaml.new pull\nmv docker-compose.yaml.new docker-compose.yaml\ndocker compose run --rm --no-deps --entrypoint /bin/sh natr-agent -c "rm -f /etc/natr-agent/.uninstalled"\ndocker compose up -d\n)`;
 
     return {
       code: 0,
       msg: "操作成功",
       data: {
-        script: `curl -fsSL --proto '=https' --proto-redir '=https' https://github.com/shanyang242/flzx/releases/latest/download/install.sh -o ./install.sh && curl -fsSL --proto '=https' --proto-redir '=https' https://github.com/shanyang242/flzx/releases/latest/download/install.sh.sha256 -o ./install.sh.sha256 && sha256sum -c ./install.sh.sha256 && chmod +x ./install.sh && ./install.sh -a '${addr}' -s '${secret}'`,
+        script: `curl -fsSL --proto '=https' --proto-redir '=https' https://github.com/3922510-creator/natr/releases/latest/download/install.sh -o ./install.sh && curl -fsSL --proto '=https' --proto-redir '=https' https://github.com/3922510-creator/natr/releases/latest/download/install.sh.sha256 -o ./install.sh.sha256 && sha256sum -c ./install.sh.sha256 && chmod +x ./install.sh && ./install.sh -a '${addr}' -s '${secret}'`,
         docker: makeDocker(false),
         dockerPrivileged: makeDocker(true),
         dockerCompose: makeCompose(false),

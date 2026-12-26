@@ -137,8 +137,8 @@ func TestApplyEnvConfigRejectsCleartextWithoutOverwritingExisting(t *testing.T) 
 		t.Fatalf("write existing config: %v", err)
 	}
 
-	t.Setenv("FLZX_AGENT_ADDR", "http://panel.example.com:6365")
-	t.Setenv("FLZX_AGENT_SECRET", "new-secret")
+	t.Setenv("NATR_AGENT_ADDR", "http://panel.example.com:6365")
+	t.Setenv("NATR_AGENT_SECRET", "new-secret")
 
 	if err := ApplyEnvConfig(path); err == nil {
 		t.Fatal("ApplyEnvConfig() accepted http:// address, want error")
@@ -155,8 +155,8 @@ func TestApplyEnvConfigRejectsCleartextWithoutOverwritingExisting(t *testing.T) 
 
 func TestApplyEnvConfigWritesValidAddrAndSecret(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
-	t.Setenv("FLZX_AGENT_ADDR", "[2001:db8::1]:8443")
-	t.Setenv("FLZX_AGENT_SECRET", "env-secret")
+	t.Setenv("NATR_AGENT_ADDR", "[2001:db8::1]:8443")
+	t.Setenv("NATR_AGENT_SECRET", "env-secret")
 
 	if err := ApplyEnvConfig(path); err != nil {
 		t.Fatalf("ApplyEnvConfig() unexpected error: %v", err)
@@ -169,8 +169,8 @@ func TestApplyEnvConfigWritesValidAddrAndSecret(t *testing.T) {
 	if cfg.Addr != "[2001:db8::1]:8443" || cfg.Secret != "env-secret" {
 		t.Fatalf("LoadConfig() = %+v, want addr=[2001:db8::1]:8443 secret=env-secret", cfg)
 	}
-	if envSecret := os.Getenv("FLZX_AGENT_SECRET"); envSecret != "" {
-		t.Fatalf("expected FLZX_AGENT_SECRET to be unset after ApplyEnvConfig, got %q", envSecret)
+	if envSecret := os.Getenv("NATR_AGENT_SECRET"); envSecret != "" {
+		t.Fatalf("expected NATR_AGENT_SECRET to be unset after ApplyEnvConfig, got %q", envSecret)
 	}
 }
 

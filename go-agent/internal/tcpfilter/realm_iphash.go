@@ -11,7 +11,7 @@ import (
 )
 
 // Realm 2.9.6 selects a target from the TCP peer before reading PROXY.
-// FLZX emits equal weights, so each target contributes the same 129 ring
+// NATR emits equal weights, so each target contributes the same 129 ring
 // positions. Let Realm keep its own tie ordering and select the target:
 // choose a local TCP peer in the same interval as the original client.
 //

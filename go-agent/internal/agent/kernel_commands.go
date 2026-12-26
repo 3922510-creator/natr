@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"flzx-agent/internal/kernel"
+	"natr-agent/internal/kernel"
 )
 
 // handleKernelCommand dispatches realm kernel commands. They are deliberately

@@ -10,8 +10,8 @@ import (
 	"sync/atomic"
 	"syscall"
 
-	"flzx-agent/internal/agent"
-	"flzx-agent/internal/kernel"
+	"natr-agent/internal/agent"
+	"natr-agent/internal/kernel"
 )
 
 var stopping atomic.Bool
@@ -26,7 +26,7 @@ func main() {
 	flag.Parse()
 
 	if printVersion {
-		fmt.Fprintf(os.Stdout, "flzx-agent %s (%s %s/%s)\n",
+		fmt.Fprintf(os.Stdout, "natr-agent %s (%s %s/%s)\n",
 			version, runtime.Version(), runtime.GOOS, runtime.GOARCH)
 		os.Exit(0)
 	}
@@ -65,7 +65,7 @@ func main() {
 	config, err := LoadConfig("config.json")
 	if err != nil {
 		fmt.Printf("❌ 配置加载失败: %v\n", err)
-		fmt.Println("请检查 config.json；Docker / Docker Compose 安装请检查面板后端地址和 FLZX_AGENT_ADDR 环境变量")
+		fmt.Println("请检查 config.json；Docker / Docker Compose 安装请检查面板后端地址和 NATR_AGENT_ADDR 环境变量")
 		os.Exit(1)
 	}
 

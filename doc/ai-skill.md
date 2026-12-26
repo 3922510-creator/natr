@@ -6,9 +6,9 @@
 
 ## 原有脚本和 AI Skill
 
-旧版 `flzx-api` 使用的账号令牌不再签发。不要把浏览器 Cookie、账号密码、二维码或恢复码交给脚本和其他工具。旧版文档可在对应的 Git 标签下查阅。
+旧版 `natr-api` 使用的账号令牌不再签发。不要把浏览器 Cookie、账号密码、二维码或恢复码交给脚本和其他工具。旧版文档可在对应的 Git 标签下查阅。
 
-仓库的 [FLZX 接口参考](https://github.com/shanyang242/flzx/tree/main/skills/flzx-api/references) 保留了网页使用的字段、权限和计量单位，方便对照页面和排查问题。
+仓库的 [NATR 接口参考](https://github.com/3922510-creator/natr/tree/main/skills/natr-api/references) 保留了网页使用的字段、权限和计量单位，方便对照页面和排查问题。
 
 | 操作 | 页面或说明 | 所需权限 |
 |---|---|---|

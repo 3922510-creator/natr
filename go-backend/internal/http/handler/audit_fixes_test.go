@@ -965,8 +965,8 @@ func TestPartialEntryTimeoutCompensatesBothNodes(t *testing.T) {
 // first boot, repo.Open must roll back admin creation and abort startup so a
 // subsequent restart after fixing the filesystem initializes cleanly.
 func TestInitialAdminCredentialsFileFailureRollsBackAndRecoversOnRestart(t *testing.T) {
-	t.Setenv("FLZX_INIT_ADMIN_USER", "")
-	t.Setenv("FLZX_INIT_ADMIN_PASSWORD", "")
+	t.Setenv("NATR_INIT_ADMIN_USER", "")
+	t.Setenv("NATR_INIT_ADMIN_PASSWORD", "")
 	dir := t.TempDir()
 	blocker := filepath.Join(dir, "initial-admin-credentials.txt")
 	if err := os.Mkdir(blocker, 0o700); err != nil {

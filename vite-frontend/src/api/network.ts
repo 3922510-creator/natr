@@ -104,7 +104,7 @@ const Network = {
         timeout: options.timeout ?? 30000,
         withCredentials: true,
         headers: {
-          "X-FLZX-Browser": "1",
+          "X-NATR-Browser": "1",
           "Content-Type": "application/json",
           ...(options.idempotencyKey && {
             "Idempotency-Key": options.idempotencyKey,

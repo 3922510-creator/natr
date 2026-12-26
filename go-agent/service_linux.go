@@ -12,15 +12,15 @@ import (
 	"strconv"
 	"syscall"
 
-	"flzx-agent/internal/agent"
-	"flzx-agent/internal/kernel"
+	"natr-agent/internal/agent"
+	"natr-agent/internal/kernel"
 	"golang.org/x/sys/unix"
 )
 
-const serviceDir = "/etc/flzx-agent"
+const serviceDir = "/etc/natr-agent"
 
 func serviceID(name string) (*syscall.Credential, error) {
-	u, err := user.Lookup("flzx-" + name)
+	u, err := user.Lookup("natr-" + name)
 	if err != nil {
 		return nil, fmt.Errorf("请使用安装脚本创建服务账户: %w", err)
 	}
@@ -67,7 +67,7 @@ func consumeSocket(f *os.File) (net.Conn, error) {
 
 func startWorker(exe, role string, id *syscall.Credential, files ...*os.File) (*exec.Cmd, error) {
 	cmd := exec.Command(exe, "-role", role)
-	cmd.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "GODEBUG=disablethp=1", "FLZX_KERNEL_DIR=" + serviceDir + "/realm-state"}
+	cmd.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "GODEBUG=disablethp=1", "NATR_KERNEL_DIR=" + serviceDir + "/realm-state"}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Credential: id}
 	if role == "meter" {
 		cmd.SysProcAttr.AmbientCaps = []uintptr{unix.CAP_NET_ADMIN}
@@ -210,8 +210,8 @@ func startService(role string) (bool, error) {
 			return true, err
 		}
 		bin := serviceDir + "/bin/realm"
-		if exe == "/usr/local/bin/flzx-agent" {
-			bin = "/usr/local/share/flzx-agent/realm"
+		if exe == "/usr/local/bin/natr-agent" {
+			bin = "/usr/local/share/natr-agent/realm"
 		}
 		return true, kernel.ServeKernel(parent, meter, bin)
 	}

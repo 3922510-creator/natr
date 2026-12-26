@@ -31,7 +31,7 @@ export function renderNginx(template, env) {
   if (api && !/^\/(?!\/)[^\s\\?#]*$/.test(api)) {
     hosts.add(trustedHost(api, true));
   }
-  const origins = env.FLZX_TRUSTED_PANEL_ORIGINS?.trim();
+  const origins = env.NATR_TRUSTED_PANEL_ORIGINS?.trim();
 
   if (origins) {
     for (const origin of origins.split(",")) {
@@ -61,7 +61,7 @@ if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
-  const env = loadEnv("production", process.cwd(), ["VITE_", "FLZX_"]);
+  const env = loadEnv("production", process.cwd(), ["VITE_", "NATR_"]);
   const template = readFileSync("nginx.conf", "utf8");
 
   writeFileSync(process.argv[2], renderNginx(template, env));

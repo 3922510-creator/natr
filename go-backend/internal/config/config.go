@@ -21,11 +21,11 @@ func FromEnv() Config {
 	return Config{
 		Addr:           getEnv("SERVER_ADDR", ":6365"),
 		DBType:         getEnv("DB_TYPE", "sqlite"),
-		DBPath:         getEnv("DB_PATH", "/app/data/flzx.db"),
+		DBPath:         getEnv("DB_PATH", "/app/data/natr.db"),
 		DatabaseURL:    getEnv("DATABASE_URL", ""),
 		JWTSecret:      getEnv("JWT_SECRET", ""),
-		TrustedProxies: os.Getenv("FLZX_TRUSTED_PROXIES"),
-		AllowedOrigins: os.Getenv("FLZX_ALLOWED_ORIGINS"),
+		TrustedProxies: os.Getenv("NATR_TRUSTED_PROXIES"),
+		AllowedOrigins: os.Getenv("NATR_ALLOWED_ORIGINS"),
 	}
 }
 
@@ -44,7 +44,7 @@ func (cfg Config) TrustedProxyPrefixes() ([]netip.Prefix, error) {
 		}
 		p, err := netip.ParsePrefix(raw)
 		if err != nil || p.Bits() == 0 || p.Addr().Is4In6() {
-			return nil, fmt.Errorf("FLZX_TRUSTED_PROXIES 中的代理地址或网段无效: %q", raw)
+			return nil, fmt.Errorf("NATR_TRUSTED_PROXIES 中的代理地址或网段无效: %q", raw)
 		}
 		prefixes = append(prefixes, p.Masked())
 	}

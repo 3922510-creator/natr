@@ -10,10 +10,10 @@ import { getPublicConfigByName } from "@/api";
 // 缓存相关常量
 const VERSION = import.meta.env.VITE_APP_VERSION || "dev";
 const APP_VERSION = VERSION;
-const DEFAULT_FAVICON = `${import.meta.env.BASE_URL}favicon.ico?mark=flzx-z`;
+const DEFAULT_FAVICON = `${import.meta.env.BASE_URL}favicon.ico?mark=natr-z`;
 const FAVICON_LINK_ID = "app-favicon";
 const GITHUB_REPO =
-  import.meta.env.VITE_GITHUB_REPO || "https://github.com/shanyang242/flzx";
+  import.meta.env.VITE_GITHUB_REPO || "https://github.com/3922510-creator/natr";
 
 const fetchPublicBrandConfigs = async (): Promise<Record<string, string>> => {
   const publicConfigMap: Record<string, string> = {};
@@ -45,7 +45,7 @@ const fetchPublicBrandConfigs = async (): Promise<Record<string, string>> => {
 const getInitialConfig = () => {
   if (typeof window === "undefined") {
     return {
-      name: "FLZX",
+      name: "NATR",
       version: VERSION,
       app_version: APP_VERSION,
       github_repo: GITHUB_REPO,
@@ -89,7 +89,7 @@ const getInitialConfig = () => {
   }
 
   return {
-    name: "FLZX",
+    name: "NATR",
     version: VERSION,
     app_version: APP_VERSION,
     github_repo: GITHUB_REPO,
@@ -280,7 +280,7 @@ export const updateSiteConfig = async (configMap?: Record<string, string>) => {
     ? String(resolvedConfigMap.app_bg_image_dark || "").trim()
     : (siteConfig.app_bg_image_dark || "").trim();
 
-  siteConfig.name = appName || "FLZX";
+  siteConfig.name = appName || "NATR";
   siteConfig.app_logo = appLogo;
   siteConfig.app_favicon = appFavicon;
   siteConfig.app_bg_image = appBgImage;

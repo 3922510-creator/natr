@@ -1,11 +1,11 @@
 name: 软件缺陷反馈
-description: 仅接受 FLZX 自身的软件缺陷反馈，不受理功能建议或使用咨询。
+description: 仅接受 NATR 自身的软件缺陷反馈，不受理功能建议或使用咨询。
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        FLZX 是个人自用的开源端口转发管理工具，**仅接受 FLZX 自身的软件缺陷反馈**。
+        NATR 是个人自用的开源端口转发管理工具，**仅接受 NATR 自身的软件缺陷反馈**。
 
         本项目不提供服务器、转发线路或代搭建服务，也不为商业运营或第三方业务提供技术支持。
 
@@ -73,7 +73,7 @@ body:
       label: 日志
       description: |
         面板：`docker compose logs --tail 200 backend`
-        节点 agent：`journalctl -u flzx-agent -n 200 --no-pager`
+        节点 agent：`journalctl -u natr-agent -n 200 --no-pager`
         内核日志：落地 → 内核 → 日志
       render: text
   - type: textarea

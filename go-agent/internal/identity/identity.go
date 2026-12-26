@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 )
 
-const AgentName = "flzx-agent"
+const AgentName = "natr-agent"
 
 // Following the running executable preserves its service, kernels, spool and rollback file.
 func installation(executable string) (dir, binary, service string) {
@@ -14,7 +14,7 @@ func installation(executable string) (dir, binary, service string) {
 	case AgentName:
 		return filepath.Dir(executable), executable, filepath.Base(executable)
 	default:
-		return "/etc/flzx-agent", "/etc/flzx-agent/flzx-agent", AgentName
+		return "/etc/natr-agent", "/etc/natr-agent/natr-agent", AgentName
 	}
 }
 

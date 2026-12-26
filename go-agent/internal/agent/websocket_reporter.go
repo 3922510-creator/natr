@@ -21,7 +21,7 @@ import (
 	"sync"
 	"time"
 
-	"flzx-agent/internal/crypto"
+	"natr-agent/internal/crypto"
 	"github.com/gorilla/websocket"
 	"github.com/shirou/gopsutil/v3/cpu"
 	"github.com/shirou/gopsutil/v3/disk"
@@ -365,7 +365,7 @@ func buildWebSocketURL(addr string, version string) (string, error) {
 func PanelHost(addr string) (string, error) {
 	raw := strings.TrimSpace(addr)
 	if raw == "" || strings.ContainsAny(raw, " \t\r\n") {
-		return "", fmt.Errorf("面板地址为空或包含空白字符，请检查 FLZX_AGENT_ADDR 或 config.json 中的 addr")
+		return "", fmt.Errorf("面板地址为空或包含空白字符，请检查 NATR_AGENT_ADDR 或 config.json 中的 addr")
 	}
 	if ip, err := netip.ParseAddr(raw); err == nil && ip.Is6() && ip.Zone() == "" {
 		return "[" + ip.String() + "]", nil

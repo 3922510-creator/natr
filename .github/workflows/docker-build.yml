@@ -26,7 +26,7 @@ on:
         type: string
 
 concurrency:
-  group: flzx-release
+  group: natr-release
   cancel-in-progress: false
 
 permissions:
@@ -87,7 +87,7 @@ jobs:
         run: |
           mkdir -p ../artifacts
           for arch in amd64 arm64; do
-            CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -ldflags="-s -w -X main.version=$VERSION" -o "../artifacts/flzx-agent-$arch" .
+            CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -ldflags="-s -w -X main.version=$VERSION" -o "../artifacts/natr-agent-$arch" .
           done
       - name: Generate and verify the release installer
         id: bundle
@@ -118,8 +118,8 @@ jobs:
           path: artifacts/
       - name: Use the exact binaries distributed in the release
         run: |
-          (cd artifacts && sha256sum -c flzx-agent-amd64.sha256 flzx-agent-arm64.sha256)
-          cp artifacts/flzx-agent-{amd64,arm64} go-agent/docker/
+          (cd artifacts && sha256sum -c natr-agent-amd64.sha256 natr-agent-arm64.sha256)
+          cp artifacts/natr-agent-{amd64,arm64} go-agent/docker/
       - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
@@ -129,7 +129,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - id: candidate
         env:
-          IMAGE: ${{ env.REGISTRY }}/${{ needs.check-version.outputs.owner }}/flzx-agent
+          IMAGE: ${{ env.REGISTRY }}/${{ needs.check-version.outputs.owner }}/natr-agent
           VERSION: ${{ needs.check-version.outputs.version }}
         run: |
           bash .github/scripts/build-candidate.sh "$IMAGE" \
@@ -167,7 +167,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - id: candidate
         env:
-          IMAGE: ${{ env.REGISTRY }}/${{ needs.check-version.outputs.owner }}/flzx-panel-frontend
+          IMAGE: ${{ env.REGISTRY }}/${{ needs.check-version.outputs.owner }}/natr-panel-frontend
           VERSION: ${{ needs.check-version.outputs.version }}
         run: |
           {
@@ -204,7 +204,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - id: candidate
         env:
-          IMAGE: ${{ env.REGISTRY }}/${{ needs.check-version.outputs.owner }}/flzx-panel-backend
+          IMAGE: ${{ env.REGISTRY }}/${{ needs.check-version.outputs.owner }}/natr-panel-backend
           AGENT_RELEASE: ${{ needs.check-version.outputs.baseline || needs.check-version.outputs.tag }}
           INSTALL_SHA: ${{ needs.check-version.outputs.install_sha || needs.build-agent.outputs.install_sha }}
         run: |
@@ -284,7 +284,7 @@ jobs:
         if: env.COMPONENT == 'agent' || env.COMPONENT == 'full'
         working-directory: artifacts
         run: |
-          sha256sum -c flzx-agent-amd64.sha256 flzx-agent-arm64.sha256 install.sh.sha256
+          sha256sum -c natr-agent-amd64.sha256 natr-agent-arm64.sha256 install.sh.sha256
           echo "$INSTALL_SHA  install.sh" | sha256sum -c -
           bash -n install.sh
       - name: Pin panel images and validate Compose

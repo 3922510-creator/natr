@@ -16,12 +16,12 @@ import (
 	"syscall"
 	"time"
 
-	"flzx-agent/internal/tcpfilter"
+	"natr-agent/internal/tcpfilter"
 )
 
 const (
 	filterTemplate = "config.toml.tmpl"
-	filterSlot     = "\nlisten = \"127.0.0.1:{FLZX_TCP}\"\n"
+	filterSlot     = "\nlisten = \"127.0.0.1:{NATR_TCP}\"\n"
 )
 
 type TCPFilter struct {
@@ -216,7 +216,7 @@ func (p *process) startFilters(pid int, configs []tcpfilter.Config) error {
 		p.mu.Unlock()
 		go func() {
 			if err := s.Wait(); err != nil {
-				p.logs.add(fmt.Sprintf("[flzx] TCP 过滤入口 %s 异常停止: %v", c.Listen, err))
+				p.logs.add(fmt.Sprintf("[natr] TCP 过滤入口 %s 异常停止: %v", c.Listen, err))
 				p.mu.Lock()
 				if p.pid == pid && slices.Contains(p.filters, s) {
 					signalGroup(pid, syscall.SIGTERM)

@@ -215,7 +215,7 @@ func TestManagerLifecycle(t *testing.T) {
 		t.Fatalf("disabled kernel still running: %+v %v", st, err)
 	}
 
-	rec.listOut = `table inet flzx_kernel {
+	rec.listOut = `table inet natr_kernel {
 	counter in_7_tcp {
 		packets 3 bytes 1200
 	}
@@ -261,7 +261,7 @@ table inet other {
 
 	// Final settlement needs the complete output for this table, including
 	// the idle TCP/UDP rule omitted from the mixed-table status fixture.
-	rec.listOut = `table inet flzx_kernel {
+	rec.listOut = `table inet natr_kernel {
 	counter in_7_tcp { packets 3 bytes 1200 }
 	counter out_7_tcp { packets 1 bytes 99 }
 	counter in_8_tcp { packets 0 bytes 0 }
@@ -346,7 +346,7 @@ func TestNftScriptOnlyCounts(t *testing.T) {
 	if strings.Index(script, "in_1_tcp") > strings.Index(script, "in_2_tcp") {
 		t.Fatal("rules must be sorted for a stable signature")
 	}
-	if !strings.HasPrefix(script, "table inet flzx_kernel {}\ndelete table inet flzx_kernel\n") {
+	if !strings.HasPrefix(script, "table inet natr_kernel {}\ndelete table inet natr_kernel\n") {
 		t.Fatalf("script must recreate the table atomically: %s", script)
 	}
 }
@@ -366,7 +366,7 @@ func TestNftCountersParseAndRemove(t *testing.T) {
 	if counters[4] != (Counter{InboundID: 2, Proto: "udp", Dir: "in", Bytes: 102}) {
 		t.Fatalf("unexpected counter[4]: %+v", counters[4])
 	}
-	if _, err := parseCounters([]byte("table inet flzx_kernel {\n\tcounter in_1_tcp {\n\t\tpackets 1 bytes x\n\t}\n}\n")); err == nil {
+	if _, err := parseCounters([]byte("table inet natr_kernel {\n\tcounter in_1_tcp {\n\t\tpackets 1 bytes x\n\t}\n}\n")); err == nil {
 		t.Fatal("malformed byte count must fail")
 	}
 

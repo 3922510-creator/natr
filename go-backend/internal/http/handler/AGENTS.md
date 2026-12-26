@@ -1,4 +1,4 @@
-# FLZX HTTP handlers
+# NATR HTTP handlers
 
 The admin API uses Go 1.25, net/http and GORM through the Repository layer.
 

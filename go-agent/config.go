@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"flzx-agent/internal/agent"
+	"natr-agent/internal/agent"
 )
 
 // Config holds the panel address and node secret for the agent.
@@ -40,11 +40,11 @@ func LoadConfig(configPath string) (*Config, error) {
 	return &config, nil
 }
 
-// ApplyEnvConfig writes FLZX_AGENT_ADDR and FLZX_AGENT_SECRET into config.json,
+// ApplyEnvConfig writes NATR_AGENT_ADDR and NATR_AGENT_SECRET into config.json,
 // creating it when missing. Used primarily for container deployments.
 func ApplyEnvConfig(configPath string) error {
-	addr := strings.TrimSpace(os.Getenv("FLZX_AGENT_ADDR"))
-	secret := strings.TrimSpace(os.Getenv("FLZX_AGENT_SECRET"))
+	addr := strings.TrimSpace(os.Getenv("NATR_AGENT_ADDR"))
+	secret := strings.TrimSpace(os.Getenv("NATR_AGENT_SECRET"))
 	if addr == "" && secret == "" {
 		return nil
 	}
@@ -77,7 +77,7 @@ func ApplyEnvConfig(configPath string) error {
 		return err
 	}
 	if secret != "" {
-		_ = os.Unsetenv("FLZX_AGENT_SECRET")
+		_ = os.Unsetenv("NATR_AGENT_SECRET")
 	}
 	return nil
 }

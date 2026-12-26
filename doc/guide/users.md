@@ -34,8 +34,8 @@
 在主控执行以下只读命令，容器名按部署配置替换。
 
 ```bash
-docker exec flzx-panel-backend /app/paneld login-stats
-docker exec flzx-panel-backend /app/paneld login-stats -since 168h -result failure -ip 192.0.2.1
+docker exec natr-panel-backend /app/paneld login-stats
+docker exec natr-panel-backend /app/paneld login-stats -since 168h -result failure -ip 192.0.2.1
 ```
 
 ## Telegram 登录通知

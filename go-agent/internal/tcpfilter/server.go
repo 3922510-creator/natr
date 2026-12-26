@@ -29,7 +29,7 @@ type Config struct {
 	GreetingDelay     time.Duration // if silent this long, allow a server greeting
 	AcceptProxy       bool          // preserve one required inbound PROXY header
 	SendProxyV1       bool          // upstream must expect a PROXY protocol v1 header
-	RealmIPHash       bool          // match FLZX's equal-weight Realm 2.9.6 IP hash
+	RealmIPHash       bool          // match NATR's equal-weight Realm 2.9.6 IP hash
 	SocketBufferBytes int           // per socket, per direction
 	Budget            *BufferBudget // nil shares the default process-wide budget
 }

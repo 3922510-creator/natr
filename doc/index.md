@@ -2,7 +2,7 @@
 layout: home
 
 hero:
-  name: FLZX
+  name: NATR
   text: 轻量多用户流量转发面板
   tagline: 集中管理 Realm 转发节点，查看 TCP 与 UDP 流量，为用户分配隧道与配额。
   actions:
@@ -11,13 +11,13 @@ hero:
       link: /guide/getting-started
     - theme: alt
       text: 在线演示
-      link: https://shanyang242.github.io/flzx/demo/
+      link: https://3922510-creator.github.io/natr/demo/
     - theme: alt
       text: 界面预览
       link: /guide/preview
     - theme: alt
       text: GitHub
-      link: https://github.com/shanyang242/flzx
+      link: https://github.com/3922510-creator/natr
 
 features:
   - title: Realm 端口转发
@@ -27,7 +27,7 @@ features:
   - title: 运行概览
     details: 在电脑或手机上查看服务器、隧道和转发状态。管理员可从概览的铃铛查看到期提醒。所有用户都能查看近 24 小时流量与峰值，普通用户还可查看套餐余量。
   - title: nftables 流量统计
-    details: 通过节点侧 nftables（inet flzx_kernel）按端口统计流量，支持单/双向计费模式、流量倍率与超额自动停用/重置恢复。切换计量表时，节点可补交未确认的计量回执，面板按回执去重。
+    details: 通过节点侧 nftables（inet natr_kernel）按端口统计流量，支持单/双向计费模式、流量倍率与超额自动停用/重置恢复。切换计量表时，节点可补交未确认的计量回执，面板按回执去重。
   - title: 账号安全
     details: 账号只使用网页会话，最长 24 小时，可查看和退出登录设备。用户可自行启用动态验证码。管理员可按来源 IP 查询登录结果，并选择是否启用 Telegram 提醒。
   - title: 两个面板容器

@@ -5,15 +5,25 @@ set -euo pipefail
 tag=${1:?missing Agent release tag}
 repo=${2:?missing repository}
 out=${3:?missing output directory}
+artifact_root=${4:-}
 [[ "$tag" =~ ^(agent-)?[0-9][0-9a-zA-Z.-]*$ && "$repo" =~ ^[0-9A-Za-z_.-]+/[0-9A-Za-z_.-]+$ ]]
+if [[ -n "$artifact_root" ]]; then
+  [[ "$artifact_root" =~ ^https://[0-9A-Za-z.-]+(:[0-9]+)?(/[0-9A-Za-z_.-]+)*/?$ ]] || { echo 'invalid HTTPS artifact root' >&2; exit 2; }
+  [[ "/${artifact_root#https://}/" != *'/../'* && "/${artifact_root#https://}/" != *'/./'* ]] || exit 2
+  artifact_dir="${artifact_root%/}/$tag"
+fi
 
 cp install.sh "$out/install.sh"
 cd "$out"
 sed -i -E "s|^REPO=\"[^\"]*\"|REPO=\"$repo\"|; s|^PINNED_VERSION=\"\"|PINNED_VERSION=\"$tag\"|" install.sh
 grep -Fxq "REPO=\"$repo\"" install.sh
 grep -Fxq "PINNED_VERSION=\"$tag\"" install.sh
+if [[ -n "$artifact_root" ]]; then
+  sed -i "s|^PINNED_ARTIFACT_DIR=\"\"|PINNED_ARTIFACT_DIR=\"$artifact_dir\"|" install.sh
+  grep -Fxq "PINNED_ARTIFACT_DIR=\"$artifact_dir\"" install.sh
+fi
 for arch in amd64 arm64; do
-  name="flzx-agent-$arch"
+  name="natr-agent-$arch"
   sha256sum "$name" > "$name.sha256"
   read -r digest _ < "$name.sha256"
   key="PINNED_SHA256_${arch^^}"

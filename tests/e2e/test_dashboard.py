@@ -1,5 +1,5 @@
 """
-Test dashboard and navigation for FLZX.
+Test dashboard and navigation for NATR.
 Tests dashboard rendering, sidebar navigation, and user interactions.
 """
 

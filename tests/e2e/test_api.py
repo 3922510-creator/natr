@@ -1,5 +1,5 @@
 """
-Test API endpoints for FLZX backend.
+Test API endpoints for NATR backend.
 Tests API responses directly without browser.
 """
 

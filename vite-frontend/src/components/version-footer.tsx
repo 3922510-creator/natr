@@ -26,7 +26,7 @@ export function VersionFooter({
             rel="noopener noreferrer"
             target="_blank"
           >
-            FLZX
+            NATR
           </a>
         </p>
       )}

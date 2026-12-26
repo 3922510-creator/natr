@@ -10,8 +10,8 @@ import (
 )
 
 const (
-	BrowserCookie   = "__Host-flzx"
-	BrowserHeader   = "X-FLZX-Browser"
+	BrowserCookie   = "__Host-natr"
+	BrowserHeader   = "X-NATR-Browser"
 	BrowserLifetime = 24 * time.Hour
 	AdminIdle       = 30 * time.Minute
 )
@@ -25,7 +25,7 @@ func OpaqueID() string {
 // Only the keyed digest is persisted. Device IDs are independent public handles.
 func SessionDigest(value, secret string) string {
 	mac := hmac.New(sha256.New, []byte(secret))
-	mac.Write([]byte("flzx/session/v1\x00" + value))
+	mac.Write([]byte("natr/session/v1\x00" + value))
 	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
 

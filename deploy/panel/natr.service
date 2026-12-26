@@ -1,0 +1,23 @@
+[Unit]
+Description=NATR panel backend
+After=network.target
+
+[Service]
+Type=simple
+User=natr
+Group=natr
+StateDirectory=natr
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/natr
+EnvironmentFile=/etc/natr/panel.env
+ExecStart=/opt/natr/paneld
+Restart=on-failure
+RestartSec=3s
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

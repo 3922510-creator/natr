@@ -137,7 +137,7 @@ func (h *Handler) runTelegram(ctx context.Context) {
 			if n.event.Result == "failure" && !groups.trigger(n.event, cfg) {
 				continue
 			}
-			name := "FLZX"
+			name := "NATR"
 			if item, err := h.repo.GetConfigByName("app_name"); err == nil && item != nil && strings.TrimSpace(item.Value) != "" {
 				name = item.Value
 			}

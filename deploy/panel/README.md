@@ -1,0 +1,27 @@
+# NATR 面板独立安装
+
+适用于全新的 Linux x86_64 / ARM64 机器，使用 systemd、SQLite 和 Caddy。构建来自本仓库，不拉取原版 NATR 二进制或 Docker 镜像。Go 模块与前端依赖仍照常通过依赖管理器安装。
+
+## 构建
+
+在目标架构的 Linux 构建机上，准备仓库要求的 Go、Node.js 和 pnpm：
+
+```bash
+(cd vite-frontend && pnpm install --frozen-lockfile)
+bash deploy/panel/build.sh "$PWD/natr-panel-bundle"
+bash deploy/panel/install.sh --check "$PWD/natr-panel-bundle"
+```
+
+输出目录必须不存在。将 `natr-panel-bundle/` 和本仓库的 `deploy/panel/` 一起传到新服务器。仅安装自己构建或可信来源的包；SHA-256 清单用于检查文件完整性，不是来源签名。
+
+## 新装
+
+确保目标机器运行 systemd，装有 Caddy、curl、OpenSSL 和 iproute2，并将域名解析到该机器。以下命令会创建独立的 `natr` 系统用户、SQLite 状态目录和 `natr.service`，并启动服务；不会覆盖现有 NATR 或 Caddy 配置。
+
+```bash
+sudo bash deploy/panel/install.sh /path/to/natr-panel-bundle panel.example.com
+```
+
+后端只监听 `127.0.0.1:6365`。本机通过检查后，在自己的 Caddy 配置中加入 `import /etc/natr/Caddyfile`，执行 `sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile`。校验通过后重载 Caddy，检查 `https://panel.example.com/flow/test` 返回 `test`，并尽快登录、换掉初始凭据。初始登录文件在 `/var/lib/natr/initial-admin-credentials.txt`，不要发给他人。
+
+这套脚本只管**面板新装**，不迁移已有数据、不升级线上实例，也不安装或替换 Agent。旧 FLZX 不会自动切换为 NATR。面板内安装命令默认使用 NATR 仓库；私有仓库建议按[自托管 Agent](../agent/README.md)配置固定版本、安装脚本摘要和下载地址。

@@ -186,14 +186,14 @@ func (r *Repository) seedData(db *gorm.DB) error {
 		return err
 	}
 	if adminCount == 0 {
-		adminUsername := strings.TrimSpace(os.Getenv("FLZX_INIT_ADMIN_USER"))
+		adminUsername := strings.TrimSpace(os.Getenv("NATR_INIT_ADMIN_USER"))
 		if adminUsername == "" {
 			adminUsername = "admin_user"
 		}
 		if !security.ValidUsername(adminUsername) {
-			return fmt.Errorf("FLZX_INIT_ADMIN_USER 不能超过 %d 个字符", security.MaxUsernameRunes)
+			return fmt.Errorf("NATR_INIT_ADMIN_USER 不能超过 %d 个字符", security.MaxUsernameRunes)
 		}
-		presetPassword := strings.TrimSpace(os.Getenv("FLZX_INIT_ADMIN_PASSWORD"))
+		presetPassword := strings.TrimSpace(os.Getenv("NATR_INIT_ADMIN_PASSWORD"))
 		rawPassword := presetPassword
 		mustChange := 1
 		if rawPassword != "" {
@@ -258,7 +258,7 @@ func (r *Repository) seedData(db *gorm.DB) error {
 
 	now := time.Now().UnixMilli()
 	for _, cfg := range []model.ViteConfig{
-		{Name: "app_name", Value: "FLZX", Time: now},
+		{Name: "app_name", Value: "NATR", Time: now},
 		{Name: "hide_footer_brand", Value: "false", Time: now},
 	} {
 		if err := db.Where("name = ?", cfg.Name).FirstOrCreate(&cfg).Error; err != nil {

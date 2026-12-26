@@ -10,13 +10,13 @@ import { archiveFrontend, baseline, checkArchiveRequest, checkRefresh, compose, 
 
 const prefix = "ghcr.io/example";
 const version = "1.2.3";
-const names = { frontend: "flzx-panel-frontend", backend: "flzx-panel-backend", agent: "flzx-agent" };
+const names = { frontend: "natr-panel-frontend", backend: "natr-panel-backend", agent: "natr-agent" };
 const digest = "sha256:" + "e".repeat(64);
 const template = readFileSync("docker-compose-v4.yml", "utf8");
 const read = file => readFileSync(file, "utf8").replaceAll("\r\n", "\n");
 
 function scratch(t) {
-  const dir = mkdtempSync(join(tmpdir(), "flzx-release-"));
+  const dir = mkdtempSync(join(tmpdir(), "natr-release-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
 }
@@ -50,14 +50,14 @@ for (const component of ["full", ...Object.keys(names)]) {
     const changelog = join(scratch(t), "changelog.md");
     writeFileSync(changelog, "## " + tag + "\n\n2026-12-23\n\n- Changes here\n\n## 1.0.0\n\nOlder\n");
     const body = bash(".github/scripts/release-notes.sh",
-      [version, "example/flzx", prefix, "HEAD", component],
+      [version, "example/natr", prefix, "HEAD", component],
       { env: { ...process.env, CHANGELOG: changelog.replaceAll("\\", "/"), INSTALL_SHA: digest.slice(7) } });
     assert.match(body, /Changes here/);
     assert.doesNotMatch(body, /Older|2026-12-23/);
     for (const [c, name] of Object.entries(names)) {
       assert.equal(body.includes("docker pull " + prefix + "/" + name + ":" + version), selected.includes(c));
     }
-    if (selected.includes("agent")) assert.ok(body.includes("FLZX_AGENT_VERSION=" + tag));
+    if (selected.includes("agent")) assert.ok(body.includes("NATR_AGENT_VERSION=" + tag));
   });
 
   if (component !== "agent") {
@@ -65,10 +65,10 @@ for (const component of ["full", ...Object.keys(names)]) {
       const yaml = compose(template, component, version, "1.0.3", "example");
       for (const c of ["frontend", "backend"]) {
         const v = selected.includes(c) ? version : "1.0.3";
-        assert.ok(yaml.includes(prefix + "/" + names[c] + ":${FLZX_" + c.toUpperCase() + "_VERSION:-${FLZX_VERSION:-" + v + "}}"));
+        assert.ok(yaml.includes(prefix + "/" + names[c] + ":${NATR_" + c.toUpperCase() + "_VERSION:-${NATR_VERSION:-" + v + "}}"));
       }
       assert.doesNotMatch(yaml, /shanyang242|:-latest|:-dev/);
-      assert.ok(yaml.includes("FLZX_AGENT_VERSION: ${FLZX_AGENT_VERSION:-}"));
+      assert.ok(yaml.includes("NATR_AGENT_VERSION: ${NATR_AGENT_VERSION:-}"));
     });
   }
 }
@@ -167,7 +167,7 @@ test("refresh notes preserve the full release and replace only the last frontend
   const changes = "## 1.2.3\n\n2026-12-22\n\n### " + update + "\n\n### 节点\n\n- 原说明\n\n## 1.0.3\n";
   assert.equal(frontendChanges(changes, version), update);
   assert.throws(() => frontendChanges(changes, "1.0.3"));
-  const env = { VERSION: version, GITHUB_REPOSITORY: "example/flzx", GITHUB_SHA: "abc",
+  const env = { VERSION: version, GITHUB_REPOSITORY: "example/natr", GITHUB_SHA: "abc",
     PREVIOUS: "sha256:" + "a".repeat(64), FRONTEND: digest };
   const body = "## 更新内容\n\n- 备份数据\n";
   const notes = refreshNotes(body, update, env);
@@ -192,15 +192,15 @@ for (const tag of [version, "agent-" + version]) {
     writeFileSync(join(cwd, "install.sh"), read("install.sh"));
     // The bundler copies install.sh into its output directory.
     const out = mkdtempSync(join(cwd, "output-"));
-    for (const arch of ["amd64", "arm64"]) writeFileSync(join(out, "flzx-agent-" + arch), arch);
-    bash(bundle, [tag, "example/flzx", out.replaceAll("\\", "/")], { cwd, env: { ...process.env, GITHUB_OUTPUT: "outputs" } });
+    for (const arch of ["amd64", "arm64"]) writeFileSync(join(out, "natr-agent-" + arch), arch);
+    bash(bundle, [tag, "example/natr", out.replaceAll("\\", "/")], { cwd, env: { ...process.env, GITHUB_OUTPUT: "outputs" } });
     const script = read(join(out, "install.sh"));
-    assert.ok(script.includes('REPO="example/flzx"'));
+    assert.ok(script.includes('REPO="example/natr"'));
     assert.ok(script.includes('PINNED_VERSION="' + tag + '"'));
     for (const arch of ["amd64", "arm64"]) {
       assert.ok(script.includes('PINNED_SHA256_' + arch.toUpperCase() + '="' + hash(arch) + '"'));
     }
     assert.equal(read(join(out, "outputs")).trim(), "install_sha=" + hash(script));
-    execFileSync("bash", ["-c", "sha256sum -c flzx-agent-amd64.sha256 flzx-agent-arm64.sha256 install.sh.sha256"], { cwd: out });
+    execFileSync("bash", ["-c", "sha256sum -c natr-agent-amd64.sha256 natr-agent-arm64.sha256 install.sh.sha256"], { cwd: out });
   });
 }

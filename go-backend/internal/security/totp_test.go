@@ -7,7 +7,7 @@ import (
 )
 
 func TestTOTPKeyBindingAndClock(t *testing.T) {
-	key, err := totp.Generate(totp.GenerateOpts{Issuer: "FLZX", AccountName: "unit"})
+	key, err := totp.Generate(totp.GenerateOpts{Issuer: "NATR", AccountName: "unit"})
 	if err != nil {
 		t.Fatal(err)
 	}

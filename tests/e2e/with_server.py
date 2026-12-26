@@ -287,8 +287,8 @@ def build_servers(args) -> list[ServerProcess]:
         }
 
         if args.db_path == ":memory:":
-            backend_env["FLZX_INIT_ADMIN_USER"] = os.environ.setdefault("E2E_ADMIN_USER", "e2e_admin")
-            backend_env["FLZX_INIT_ADMIN_PASSWORD"] = os.environ.setdefault("E2E_ADMIN_PASSWORD", secrets.token_urlsafe(24))
+            backend_env["NATR_INIT_ADMIN_USER"] = os.environ.setdefault("E2E_ADMIN_USER", "e2e_admin")
+            backend_env["NATR_INIT_ADMIN_PASSWORD"] = os.environ.setdefault("E2E_ADMIN_PASSWORD", secrets.token_urlsafe(24))
         servers.append(
             ServerProcess(
                 command="go run ./cmd/paneld",
@@ -301,7 +301,7 @@ def build_servers(args) -> list[ServerProcess]:
         )
 
         frontend_env = {
-            "FLZX_DEV_BACKEND": f"http://127.0.0.1:{args.backend_port}",
+            "NATR_DEV_BACKEND": f"http://127.0.0.1:{args.backend_port}",
         }
 
         servers.append(

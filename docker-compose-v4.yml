@@ -1,7 +1,7 @@
 services:
   backend:
-    image: ghcr.io/shanyang242/flzx-panel-backend:${FLZX_BACKEND_VERSION:-${FLZX_VERSION:-latest}}
-    container_name: ${PANEL_BACKEND_CONTAINER:-flzx-panel-backend}
+    image: ghcr.io/3922510-creator/natr-panel-backend:${NATR_BACKEND_VERSION:-${NATR_VERSION:-latest}}
+    container_name: ${PANEL_BACKEND_CONTAINER:-natr-panel-backend}
     restart: unless-stopped
     logging:
       driver: json-file
@@ -10,25 +10,26 @@ services:
         max-file: "3"
     environment:
       DB_TYPE: ${DB_TYPE:-sqlite}
-      DB_PATH: /app/data/flzx.db
+      DB_PATH: /app/data/natr.db
       DATABASE_URL: ${DATABASE_URL:-}
       JWT_SECRET: ${JWT_SECRET}
-      FLZX_TRUSTED_PROXIES: ${FLZX_TRUSTED_PROXIES:-172.28.0.3}
-      FLZX_ALLOWED_ORIGINS: ${FLZX_ALLOWED_ORIGINS:-}
+      NATR_TRUSTED_PROXIES: ${NATR_TRUSTED_PROXIES:-172.28.0.3}
+      NATR_ALLOWED_ORIGINS: ${NATR_ALLOWED_ORIGINS:-}
       SERVER_ADDR: :6365
       TZ: Asia/Shanghai
-      FLZX_VERSION: ${FLZX_BACKEND_VERSION:-${FLZX_VERSION:-dev}}
+      NATR_VERSION: ${NATR_BACKEND_VERSION:-${NATR_VERSION:-dev}}
       # Empty values use the Agent release and installer digest pinned in the backend image.
-      FLZX_AGENT_VERSION: ${FLZX_AGENT_VERSION:-}
-      FLZX_INSTALL_SCRIPT_SHA256: ${FLZX_INSTALL_SCRIPT_SHA256:-}
-      FLZX_INIT_ADMIN_USER: ${FLZX_INIT_ADMIN_USER:-}
-      FLZX_INIT_ADMIN_PASSWORD: ${FLZX_INIT_ADMIN_PASSWORD:-}
+      NATR_AGENT_VERSION: ${NATR_AGENT_VERSION:-}
+      NATR_INSTALL_SCRIPT_SHA256: ${NATR_INSTALL_SCRIPT_SHA256:-}
+      NATR_AGENT_ARTIFACT_ROOT: ${NATR_AGENT_ARTIFACT_ROOT:-}
+      NATR_INIT_ADMIN_USER: ${NATR_INIT_ADMIN_USER:-}
+      NATR_INIT_ADMIN_PASSWORD: ${NATR_INIT_ADMIN_PASSWORD:-}
     ports:
       - "${BACKEND_PORT:-127.0.0.1:6365}:6365"
     volumes:
       - sqlite_data:/app/data
     networks:
-      - flzx-network
+      - natr-network
     stop_grace_period: 30s
     stop_signal: SIGTERM
     healthcheck:
@@ -39,8 +40,8 @@ services:
       start_period: 30s
 
   frontend:
-    image: ghcr.io/shanyang242/flzx-panel-frontend:${FLZX_FRONTEND_VERSION:-${FLZX_VERSION:-latest}}
-    container_name: ${PANEL_FRONTEND_CONTAINER:-flzx-panel-frontend}
+    image: ghcr.io/3922510-creator/natr-panel-frontend:${NATR_FRONTEND_VERSION:-${NATR_VERSION:-latest}}
+    container_name: ${PANEL_FRONTEND_CONTAINER:-natr-panel-frontend}
     restart: unless-stopped
     logging:
       driver: json-file
@@ -53,17 +54,17 @@ services:
       backend:
         condition: service_healthy
     networks:
-      flzx-network:
+      natr-network:
         ipv4_address: 172.28.0.3
 
 volumes:
   sqlite_data:
-    name: ${FLZX_SQLITE_VOLUME:-flzx_sqlite_data}
+    name: ${NATR_SQLITE_VOLUME:-natr_sqlite_data}
     driver: local
 
 networks:
-  flzx-network:
-    name: ${FLZX_NETWORK:-flzx-network}
+  natr-network:
+    name: ${NATR_NETWORK:-natr-network}
     driver: bridge
     ipam:
       config:

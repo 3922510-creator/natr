@@ -1,0 +1,20 @@
+PANEL_HOST {
+	@backend path /api/v1/* /flow/test /system-info /system-info/*
+	handle @backend {
+		reverse_proxy 127.0.0.1:6365
+	}
+	handle /assets/* {
+		root * /opt/natr/web
+		file_server
+	}
+	handle {
+		root * /opt/natr/web
+		try_files {path} /index.html
+		file_server
+	}
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
+	}
+}

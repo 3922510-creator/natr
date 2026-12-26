@@ -2,7 +2,7 @@
 
 ## 浏览器来源
 
-默认允许同源请求。跨域部署时在后端 `FLZX_ALLOWED_ORIGINS` 列出额外的 HTTPS 页面来源，按协议、主机和端口匹配。HTTP 预检和实际请求均校验 `Origin`，未获准时返回 HTTP 403，JSON 的 `code` 为 `403`。WebSocket 在升级时使用相同规则。节点继续使用独立密钥。
+默认允许同源请求。跨域部署时在后端 `NATR_ALLOWED_ORIGINS` 列出额外的 HTTPS 页面来源，按协议、主机和端口匹配。HTTP 预检和实际请求均校验 `Origin`，未获准时返回 HTTP 403，JSON 的 `code` 为 `403`。WebSocket 在升级时使用相同规则。节点继续使用独立密钥。
 
 ## 用户认证
 
@@ -36,7 +36,7 @@
 
 ## 网页会话与个人设置
 
-- Web 端发送 `X-FLZX-Browser: 1`、浏览器生成的允许来源和 Cookie，使用 POST 请求。网页登录完成后只返回账号摘要及到期时间，服务端设置 `__Host-flzx` Cookie。会话最长 24 小时，管理员连续 30 分钟无交互即失效。网页 WebSocket 使用 `/system-info?type=0&session=1`。
+- Web 端发送 `X-NATR-Browser: 1`、浏览器生成的允许来源和 Cookie，使用 POST 请求。网页登录完成后只返回账号摘要及到期时间，服务端设置 `__Host-natr` Cookie。会话最长 24 小时，管理员连续 30 分钟无交互即失效。网页 WebSocket 使用 `/system-info?type=0&session=1`。
 - 以下路径均在 `/api/v1/` 下，仅接受本人网页会话。强制改密期间仅开放会话摘要、活动、退出和改密。所有时间戳均为毫秒，`expiresIn` 为秒。
 
 | 路径 | 请求及用途 |

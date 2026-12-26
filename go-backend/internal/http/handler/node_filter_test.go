@@ -87,7 +87,7 @@ func TestNodeFilterApplyAndRollback(t *testing.T) {
 	check(model.ProtocolBlock{BlockHTTP: true})
 	hash, config, plan := last()
 	if plan == nil || plan.Block != (kernel.BlockPolicy{HTTP: true}) || len(plan.Listeners) != 1 || plan.Listeners[0].Listen != "[::]:30001" ||
-		!strings.Contains(config, "127.0.0.1:{FLZX_TCP}") || strings.Count(config, "[::]:30001") != 1 || !strings.Contains(config, "no_tcp = true, use_udp = true") {
+		!strings.Contains(config, "127.0.0.1:{NATR_TCP}") || strings.Count(config, "[::]:30001") != 1 || !strings.Contains(config, "no_tcp = true, use_udp = true") {
 		t.Fatalf("invalid filtered config: %+v %s", plan, config)
 	}
 	list := postJSON(t, router, tok, "/api/v1/node/list", map[string]any{})
@@ -115,7 +115,7 @@ func TestNodeFilterApplyAndRollback(t *testing.T) {
 	update(map[string]any{"blockTls": false, "blockHttp": false}, true)
 	check(model.ProtocolBlock{})
 	_, direct, plan := last()
-	if plan != nil || strings.Contains(direct, "FLZX_TCP") || strings.Count(direct, "[[endpoints]]") != 1 || !strings.Contains(direct, "[::]:30001") {
+	if plan != nil || strings.Contains(direct, "NATR_TCP") || strings.Count(direct, "[[endpoints]]") != 1 || !strings.Contains(direct, "[::]:30001") {
 		t.Fatalf("direct mode: %s", direct)
 	}
 }

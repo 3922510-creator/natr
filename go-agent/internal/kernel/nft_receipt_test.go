@@ -20,7 +20,7 @@ import (
 	"time"
 )
 
-const finalTCP = `table inet flzx_kernel {
+const finalTCP = `table inet natr_kernel {
 	counter in_101_tcp { packets 20 bytes 8192 }
 	counter out_101_tcp { packets 15 bytes 4096 }
 }
@@ -485,7 +485,7 @@ func (c *controllableLoopbackNft) hasPortRule(port int) bool {
 }
 
 // recordTCPTraffic simulates kernel netfilter counting: bytes are recorded
-// only if the port already has an active rule in flzx_kernel.
+// only if the port already has an active rule in natr_kernel.
 func (c *controllableLoopbackNft) recordTCPTraffic(port int, inBytes, outBytes int64) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()

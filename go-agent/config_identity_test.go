@@ -14,15 +14,15 @@ func TestAgentConfigRequiresPanelAddress(t *testing.T) {
 		if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := LoadConfig(path); err == nil || !strings.Contains(err.Error(), "FLZX_AGENT_ADDR") {
+		if _, err := LoadConfig(path); err == nil || !strings.Contains(err.Error(), "NATR_AGENT_ADDR") {
 			t.Fatalf("config %s: error = %v", raw, err)
 		}
 	}
 }
 
 func TestAgentEnvBootstrapsDockerConfig(t *testing.T) {
-	t.Setenv("FLZX_AGENT_ADDR", "panel.example.com:6365")
-	t.Setenv("FLZX_AGENT_SECRET", "node-secret")
+	t.Setenv("NATR_AGENT_ADDR", "panel.example.com:6365")
+	t.Setenv("NATR_AGENT_SECRET", "node-secret")
 	path := filepath.Join(t.TempDir(), "config.json")
 	if err := ApplyEnvConfig(path); err != nil {
 		t.Fatal(err)
@@ -41,8 +41,8 @@ func TestAgentEnvPreservesSavedConfiguration(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{"addr":"saved","secret":"saved-secret"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("FLZX_AGENT_ADDR", "canonical")
-	t.Setenv("FLZX_AGENT_SECRET", "canonical-secret")
+	t.Setenv("NATR_AGENT_ADDR", "canonical")
+	t.Setenv("NATR_AGENT_SECRET", "canonical-secret")
 	if err := ApplyEnvConfig(path); err != nil {
 		t.Fatal(err)
 	}
@@ -54,8 +54,8 @@ func TestAgentEnvPreservesSavedConfiguration(t *testing.T) {
 	if cfg.Addr != "canonical" || cfg.Secret != "canonical-secret" {
 		t.Fatalf("configuration = %+v", cfg)
 	}
-	t.Setenv("FLZX_AGENT_ADDR", "")
-	t.Setenv("FLZX_AGENT_SECRET", "")
+	t.Setenv("NATR_AGENT_ADDR", "")
+	t.Setenv("NATR_AGENT_SECRET", "")
 	if err := ApplyEnvConfig(path); err != nil {
 		t.Fatal(err)
 	}

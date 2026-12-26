@@ -182,13 +182,13 @@ func TestCheckELFFormatRejectsNonELFWhenRequiredAndHugeInterp(t *testing.T) {
 }
 
 func TestChildProcessEnvStripsAgentSecret(t *testing.T) {
-	t.Setenv("FLZX_AGENT_SECRET", "super-secret-value")
-	t.Setenv("FLZX_AGENT_ADDR", "https://panel.example.com")
+	t.Setenv("NATR_AGENT_SECRET", "super-secret-value")
+	t.Setenv("NATR_AGENT_ADDR", "https://panel.example.com")
 	for _, entry := range childProcessEnv() {
-		if strings.HasPrefix(entry, "FLZX_AGENT_SECRET=") || strings.Contains(entry, "super-secret-value") {
+		if strings.HasPrefix(entry, "NATR_AGENT_SECRET=") || strings.Contains(entry, "super-secret-value") {
 			t.Fatalf("childProcessEnv leaked secret: %s", entry)
 		}
-		if strings.HasPrefix(entry, "FLZX_AGENT_ADDR=") {
+		if strings.HasPrefix(entry, "NATR_AGENT_ADDR=") {
 			t.Fatalf("childProcessEnv leaked agent addr: %s", entry)
 		}
 	}

@@ -1,5 +1,5 @@
 """
-Test authentication flow for FLZX.
+Test authentication flow for NATR.
 Tests login, logout, session management, and protected routes.
 """
 
@@ -98,11 +98,11 @@ class TestAuthentication:
 
         assert page.evaluate("localStorage.getItem('token')") is None
         assert page.evaluate("sessionStorage.getItem('token')") is None
-        assert "__Host-flzx=" not in page.evaluate("document.cookie")
+        assert "__Host-natr=" not in page.evaluate("document.cookie")
         result = page.evaluate("""async () => {
             const res = await fetch('/api/v1/session/logout', {
               method: 'POST',
-              headers: {'Content-Type': 'application/json', 'X-FLZX-Browser': '1'},
+              headers: {'Content-Type': 'application/json', 'X-NATR-Browser': '1'},
               body: '{}',
             });
             return (await res.json()).code;

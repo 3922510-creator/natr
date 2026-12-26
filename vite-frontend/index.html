@@ -9,12 +9,12 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@100..900&display=swap" rel="stylesheet">
     
-    <title>FLZX</title>
+    <title>NATR</title>
     <script>
       // 防止暗黑模式闪烁：在页面加载前立即应用系统主题
       (function() {
         // 页面最早阶段应用缓存 favicon，避免默认图标闪烁
-        const defaultFavicon = '%BASE_URL%favicon.ico?mark=flzx-z';
+        const defaultFavicon = '%BASE_URL%favicon.ico?mark=natr-z';
         let cachedFavicon = '';
 
         try {
@@ -85,7 +85,7 @@
 
         // 首次绘制前应用默认主题的明暗偏好，后续由 ThemeProvider 监听系统变化。
         let mode;
-        try { mode = localStorage.getItem('flzx:theme'); } catch (_) {}
+        try { mode = localStorage.getItem('natr:theme'); } catch (_) {}
         const dark = mode === 'dark' ||
           (mode !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
         document.documentElement.classList.toggle('dark', dark);
@@ -151,13 +151,13 @@
         }
       }
     </style>
-    <meta key="title" content="FLZX" property="og:title" />
+    <meta key="title" content="NATR" property="og:title" />
     <meta
-      content="FLZX"
+      content="NATR"
       property="og:description"
     />
     <meta
-      content="FLZX"
+      content="NATR"
       name="description"
     />
     <meta

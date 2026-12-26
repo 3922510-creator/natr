@@ -8,13 +8,13 @@
 | `/api/v1/config/get` | `{"name":"app_name"}`，按当前权限读取一项 |
 | `/api/v1/public/config/get` | `{"name":"app_name"}`，只能读取公开键 |
 | `/api/v1/config/update` | 字符串到字符串的映射，只发送本次要修改的键 |
-| `/api/v1/config/update-single` | `{"name":"app_name","value":"FLZX"}` |
+| `/api/v1/config/update-single` | `{"name":"app_name","value":"NATR"}` |
 | `/api/v1/flow/statistics` | `{}`，管理员的流量统计 |
 
 更新示例：
 
 ```json
-{"app_name":"FLZX","ip":"https://panel.example.com"}
+{"app_name":"NATR","ip":"https://panel.example.com"}
 ```
 
 常用键：

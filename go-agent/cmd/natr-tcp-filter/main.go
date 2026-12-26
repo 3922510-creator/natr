@@ -1,4 +1,4 @@
-// Command flzx-tcp-filter runs a single standalone FLZX TCP filter.
+// Command natr-tcp-filter runs a single standalone NATR TCP filter.
 package main
 
 import (
@@ -10,7 +10,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"flzx-agent/internal/tcpfilter"
+	"natr-agent/internal/tcpfilter"
 )
 
 func main() {
@@ -30,10 +30,10 @@ func main() {
 	budgetMiB := flag.Int64("buffer-budget-mib", tcpfilter.DefaultBufferBudget>>20, "过滤器连接的缓冲区总预算（MiB）")
 	flag.Parse()
 	if flag.NArg() != 0 {
-		log.Fatal("FLZX TCP 过滤器不接受位置参数，请使用 -help 查看用法")
+		log.Fatal("NATR TCP 过滤器不接受位置参数，请使用 -help 查看用法")
 	}
 	if *socketKiB < 8 || *socketKiB > 4096 || *budgetMiB < 1 || *budgetMiB > 1<<20 {
-		log.Fatal("FLZX TCP 过滤器要求单向缓冲区 8–4096 KiB，总预算 1–1048576 MiB")
+		log.Fatal("NATR TCP 过滤器要求单向缓冲区 8–4096 KiB，总预算 1–1048576 MiB")
 	}
 	cfg.SocketBufferBytes = *socketKiB << 10
 	cfg.Budget = tcpfilter.NewBufferBudget(*budgetMiB << 20)
@@ -42,15 +42,15 @@ func main() {
 	defer stop()
 	srv, err := tcpfilter.Start(ctx, cfg)
 	if err != nil {
-		log.Fatal("FLZX TCP 过滤器启动失败：", err)
+		log.Fatal("NATR TCP 过滤器启动失败：", err)
 	}
-	log.Printf("FLZX TCP 过滤器已监听 %s，上游 %s，IP 哈希 %t，最多 %d 个并发连接",
+	log.Printf("NATR TCP 过滤器已监听 %s，上游 %s，IP 哈希 %t，最多 %d 个并发连接",
 		srv.Addr(), cfg.Upstream, cfg.RealmIPHash, srv.Capacity())
 	err = srv.Wait()
 	if encodeErr := json.NewEncoder(os.Stdout).Encode(srv.Stats()); encodeErr != nil {
-		log.Print("FLZX TCP 过滤器统计输出失败：", encodeErr)
+		log.Print("NATR TCP 过滤器统计输出失败：", encodeErr)
 	}
 	if err != nil {
-		log.Fatal("FLZX TCP 过滤器退出：", err)
+		log.Fatal("NATR TCP 过滤器退出：", err)
 	}
 }

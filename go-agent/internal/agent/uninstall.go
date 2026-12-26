@@ -7,8 +7,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"flzx-agent/internal/identity"
-	"flzx-agent/internal/kernel"
+	"natr-agent/internal/identity"
+	"natr-agent/internal/kernel"
 )
 
 // uninstallMarker stays in a container's data volume after an uninstall. The

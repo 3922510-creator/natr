@@ -22,8 +22,8 @@ import (
 
 func loginFixture(t *testing.T) *Handler {
 	t.Helper()
-	t.Setenv("FLZX_INIT_ADMIN_USER", "audit-admin")
-	t.Setenv("FLZX_INIT_ADMIN_PASSWORD", "test-password")
+	t.Setenv("NATR_INIT_ADMIN_USER", "audit-admin")
+	t.Setenv("NATR_INIT_ADMIN_PASSWORD", "test-password")
 	r, err := repo.Open(filepath.Join(t.TempDir(), "auth.db"))
 	if err != nil {
 		t.Fatal(err)

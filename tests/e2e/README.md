@@ -1,6 +1,6 @@
-# FLZX E2E Tests
+# NATR E2E Tests
 
-End-to-end testing suite for FLZX Panel using Playwright and pytest.
+End-to-end testing suite for NATR Panel using Playwright and pytest.
 
 ## Structure
 

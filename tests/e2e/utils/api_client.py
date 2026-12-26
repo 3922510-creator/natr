@@ -1,5 +1,5 @@
 """
-API client for FLZX backend testing.
+API client for NATR backend testing.
 """
 
 import json
@@ -10,7 +10,7 @@ from playwright.sync_api import APIRequestContext
 
 
 class APIClient:
-    """API client for FLZX backend."""
+    """API client for NATR backend."""
 
     def __init__(self, context: APIRequestContext):
         self.context = context

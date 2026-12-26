@@ -1,13 +1,13 @@
 ---
-name: flzx-api
-description: 对照 FLZX 网页接口说明字段、权限、计量单位与错误。新版仅提供网页会话，停止使用用户 JWT 和脚本登录。
+name: natr-api
+description: 对照 NATR 网页接口说明字段、权限、计量单位与错误。新版仅提供网页会话，停止使用用户 JWT 和脚本登录。
 metadata:
   version: "0.0.2"
 ---
 
-# FLZX 网页接口参考
+# NATR 网页接口参考
 
-面向 FLZX 的 Go + SQLite 转发面板。先按任务读取下列参考；接口和业务约束以当前 FLZX 源码为准。
+面向 NATR 的 Go + SQLite 转发面板。先按任务读取下列参考；接口和业务约束以当前 NATR 源码为准。
 
 ## 身份与适用范围
 
@@ -50,4 +50,4 @@ metadata:
 - `inFlow`、`outFlow` 和明确带 `Bytes` 的统计字段按字节理解。用户/隧道配额中 `flow` 是 GiB、`flowMiB` 是 MiB，正数 `flowMiB` 优先。
 - 时间戳为 Unix 毫秒。`flowResetTime` 是每月重置日，不是时间戳。
 - 隧道的 `flow` 是计费模式：`1` 单向、`2` 双向；`trafficRatio` 为倍率。它与用户配额里的同名 `flow` 不是同一含义，不能将原始转发字节简单当作套餐计费量。
-- 转发统一使用节点侧 `realm` 内核承载，并通过 `nftables`（`inet flzx_kernel` 表）统计流量。不要调用已移除的限速（`/api/v1/speed-limit/*`）、多跳隧道（`type: 2`）、旧流量上报（`/flow/upload`、`/flow/config`）、订阅统计/开放接口（`/api/v1/open_api/*`）、联邦、订阅管理、JSON 备份、通行证、节点远程升级等接口。
+- 转发统一使用节点侧 `realm` 内核承载，并通过 `nftables`（`inet natr_kernel` 表）统计流量。不要调用已移除的限速（`/api/v1/speed-limit/*`）、多跳隧道（`type: 2`）、旧流量上报（`/flow/upload`、`/flow/config`）、订阅统计/开放接口（`/api/v1/open_api/*`）、联邦、订阅管理、JSON 备份、通行证、节点远程升级等接口。

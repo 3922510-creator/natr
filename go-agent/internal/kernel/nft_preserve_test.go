@@ -26,7 +26,7 @@ func TestNftCountersPreserveSurvivingAndFlushRemovedOnPortChange(t *testing.T) {
 	}
 
 	// Simulate accumulated traffic before port 20002 is removed and port 20003 is added.
-	rec.listOut = `table inet flzx_kernel {
+	rec.listOut = `table inet natr_kernel {
 	counter in_101_tcp {
 		packets 12 bytes 4096
 	}
@@ -98,7 +98,7 @@ func TestNftCountersReaddedRuleGetsFreshRuleEpoch(t *testing.T) {
 	}
 
 	// Pause rule A while rule B stays active.
-	rec.listOut = `table inet flzx_kernel {
+	rec.listOut = `table inet natr_kernel {
 	counter in_1099511627807_tcp {
 		packets 10 bytes 1000
 	}
@@ -131,7 +131,7 @@ func TestNftCountersReaddedRuleGetsFreshRuleEpoch(t *testing.T) {
 	}
 
 	// Resume rule A: A starts at 0 with a brand-new per-rule epoch while B keeps its counter and epoch.
-	rec.listOut = `table inet flzx_kernel {
+	rec.listOut = `table inet natr_kernel {
 	counter in_1099511627808_tcp {
 		packets 2 bytes 200
 	}
@@ -156,7 +156,7 @@ func TestNftCountersReaddedRuleGetsFreshRuleEpoch(t *testing.T) {
 	}
 
 	// Verify read() reports the new per-rule epoch for A and preserved epoch for B.
-	rec.listOut = `table inet flzx_kernel {
+	rec.listOut = `table inet natr_kernel {
 	counter in_1099511627807_tcp {
 		packets 2 bytes 200
 	}

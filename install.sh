@@ -28,7 +28,9 @@ if [ -z "${BASH_VERSION:-}" ]; then
 fi
 
 # GitHub repo used for release downloads
-REPO="shanyang242/flzx"
+REPO="3922510-creator/natr"
+# 非空时使用已固定版本的自托管发布目录，仅由打包脚本填入。
+PINNED_ARTIFACT_DIR=""
 
 # 固定版本号（Release 构建时自动填充，留空则获取最新版）
 PINNED_VERSION=""
@@ -47,8 +49,8 @@ get_architecture() {
 
 resolve_agent_installation() {
   local etc_root="${AGENT_ETC_ROOT:-/etc}"
-  AGENT_NAME="flzx-agent"
-  INSTALL_DIR="$etc_root/flzx-agent"
+  AGENT_NAME="natr-agent"
+  INSTALL_DIR="$etc_root/natr-agent"
   AGENT_SYSTEMD_SERVICE_FILE="$etc_root/systemd/system/$AGENT_NAME.service"
   AGENT_OPENRC_SERVICE_FILE="$etc_root/init.d/$AGENT_NAME"
 }
@@ -202,11 +204,14 @@ ensure_download_url_initialized() {
   ensure_alpine_runtime_dependencies || return 1
   local arch version direct_url
   arch=$(get_architecture) || return 1
-  version="${PINNED_VERSION:-${FLZX_AGENT_VERSION:-${FLZX_VERSION:-${VERSION:-}}}}"
-  if [[ -n "$version" && "$version" != latest ]]; then
-    direct_url="https://github.com/$REPO/releases/download/$version/flzx-agent-$arch"
+  version="${PINNED_VERSION:-${NATR_AGENT_VERSION:-${NATR_VERSION:-${VERSION:-}}}}"
+  if [[ -n "$PINNED_ARTIFACT_DIR" ]]; then
+    [[ -n "$PINNED_VERSION" && "$PINNED_ARTIFACT_DIR" == https://* ]] || return 1
+    direct_url="$PINNED_ARTIFACT_DIR/natr-agent-$arch"
+  elif [[ -n "$version" && "$version" != latest ]]; then
+    direct_url="https://github.com/$REPO/releases/download/$version/natr-agent-$arch"
   else
-    direct_url="https://github.com/$REPO/releases/latest/download/flzx-agent-$arch"
+    direct_url="https://github.com/$REPO/releases/latest/download/natr-agent-$arch"
   fi
   DOWNLOAD_URL="$direct_url"
   CHECKSUM_URL="${direct_url}.sha256"
@@ -312,7 +317,7 @@ disable_agent_service() {
 
 ensure_service_accounts() {
   local name
-  for name in flzx-agent flzx-realm flzx-meter; do
+  for name in natr-agent natr-realm natr-meter; do
     if ! id "$name" >/dev/null 2>&1; then
       if command -v useradd >/dev/null 2>&1; then
         useradd -r -U -M -d /nonexistent -s "$(command -v nologin || echo /bin/false)" "$name" || return 1
@@ -339,7 +344,7 @@ write_agent_service() {
       fi
       cat > "$AGENT_SYSTEMD_SERVICE_FILE" <<EOF
 [Unit]
-Description=FLZX Agent Service
+Description=NATR Agent Service
 After=network.target
 
 [Service]
@@ -374,7 +379,7 @@ EOF
 #!/sbin/openrc-run
 
 name="$AGENT_NAME"
-description="FLZX Agent Service"
+description="NATR Agent Service"
 command="$INSTALL_DIR/$AGENT_NAME"
 directory="$INSTALL_DIR"
 command_background="yes"
@@ -555,9 +560,9 @@ done
 
 # 安装功能
 install_agent() {
-  echo "🚀 开始安装 FLZX agent..."
+  echo "🚀 开始安装 NATR agent..."
 
-  if [[ ${FLZX_KEEP_CONFIG:-0} == 1 ]]; then
+  if [[ ${NATR_KEEP_CONFIG:-0} == 1 ]]; then
     [[ -f "$INSTALL_DIR/config.json" && ! -L "$INSTALL_DIR/config.json" ]] || return 1
   else
     get_config_params || return 1
@@ -567,7 +572,7 @@ install_agent() {
     echo "❌ 安装目录必须由 root 管理。" >&2
     return 1
   fi
-  ensure_service_accounts || { echo "❌ 请检查 FLZX 三个专用系统账户和同名组" >&2; return 1; }
+  ensure_service_accounts || { echo "❌ 请检查 NATR 三个专用系统账户和同名组" >&2; return 1; }
   ensure_service_manager || return 1
   ensure_download_url_initialized || return 1
   if ! command -v nft >/dev/null 2>&1 || ! nft list tables >/dev/null; then
@@ -587,7 +592,7 @@ install_agent() {
   # Check the proposed configuration without touching the running installation.
   local proposed
   proposed=$(mktemp "$INSTALL_DIR/.config-check.XXXXXX") || return 1
-  if [[ ${FLZX_KEEP_CONFIG:-0} == 1 ]]; then
+  if [[ ${NATR_KEEP_CONFIG:-0} == 1 ]]; then
     cp "$config_file" "$proposed" || return 1
   else
     write_agent_config "$proposed" || return 1
@@ -698,7 +703,7 @@ install_agent() {
   fi
 
   if ! mv -f "$tmp_binary" "$target_binary" || ! chmod 755 "$target_binary"; then
-    echo "❌ 替换 FLZX agent 程序失败。" >&2
+    echo "❌ 替换 NATR agent 程序失败。" >&2
     rollback_install
     return 1
   fi
@@ -706,15 +711,15 @@ install_agent() {
   # 打印版本
   local installed_version=""
   installed_version=$("$target_binary" -V 2>/dev/null || true)
-  echo "🔎 FLZX agent 版本：${installed_version}"
+  echo "🔎 NATR agent 版本：${installed_version}"
 
-  if [[ ${FLZX_KEEP_CONFIG:-0} != 1 ]] && ! write_agent_config "$config_file"; then
+  if [[ ${NATR_KEEP_CONFIG:-0} != 1 ]] && ! write_agent_config "$config_file"; then
     echo "❌ 写入配置文件失败。" >&2
     rollback_install
     return 1
   fi
 
-  if [[ ${FLZX_KEEP_CONFIG:-0} != 1 ]]; then
+  if [[ ${NATR_KEEP_CONFIG:-0} != 1 ]]; then
     rm -f "$INSTALL_DIR/.uninstalled" || { rollback_install; return 1; }
   fi
   # 创建 systemd 或 OpenRC 服务
@@ -727,14 +732,14 @@ install_agent() {
   # 启动服务并验证状态
   echo "🔄 启动并检查服务状态..."
   if ! enable_and_start_agent_service || ! wait_for_agent_service_active || ! (sleep 2 && agent_service_is_active); then
-    echo "❌ FLZX agent 服务启动失败，请执行以下命令查看状态：" >&2
+    echo "❌ NATR agent 服务启动失败，请执行以下命令查看状态：" >&2
     agent_service_status_hint >&2
     rollback_install
     return 1
   fi
 
   rm -f "$backup_binary" "$backup_config" "$backup_service"
-  echo "✅ 安装完成，FLZX agent 服务已启动并设置为开机启动。"
+  echo "✅ 安装完成，NATR agent 服务已启动并设置为开机启动。"
   echo "📁 配置目录: $INSTALL_DIR"
   echo "🔧 服务状态: $(agent_service_status)"
   return 0
@@ -742,14 +747,14 @@ install_agent() {
 
 # 卸载功能
 uninstall_agent() {
-  echo "🗑️ 开始卸载 FLZX agent..."
+  echo "🗑️ 开始卸载 NATR agent..."
   ensure_service_manager || return 1
   if [[ ! -d "$INSTALL_DIR" ]]; then
-    echo "❌ FLZX agent 未安装。" >&2
+    echo "❌ NATR agent 未安装。" >&2
     return 1
   fi
 
-  read -r -p "确认卸载 FLZX agent 吗？此操作将删除所有相关文件 (y/N): " confirm || return 1
+  read -r -p "确认卸载 NATR agent 吗？此操作将删除所有相关文件 (y/N): " confirm || return 1
   if [[ "$confirm" != "y" && "$confirm" != "Y" ]]; then
     echo "❌ 取消卸载"
     return 0
@@ -765,7 +770,7 @@ uninstall_agent() {
   # 停止可能残留的 realm 进程并清理 nftables 统计表
   pkill -f "$INSTALL_DIR/kernels/realm" 2>/dev/null || true
   if command -v nft >/dev/null 2>&1; then
-    nft delete table inet flzx_kernel 2>/dev/null || true
+    nft delete table inet natr_kernel 2>/dev/null || true
   fi
 
   # 删除服务文件
@@ -785,7 +790,7 @@ uninstall_agent() {
 
 main() {
   resolve_agent_installation || return 1
-  if [[ -n "$SERVER_ADDR" || -n "$SECRET" || ${FLZX_KEEP_CONFIG:-0} == 1 ]]; then
+  if [[ -n "$SERVER_ADDR" || -n "$SECRET" || ${NATR_KEEP_CONFIG:-0} == 1 ]]; then
     install_agent
     return $?
   fi
@@ -797,7 +802,7 @@ main() {
     1) install_agent ;;
     2) uninstall_agent ;;
     3) return 0 ;;
-    4) FLZX_KEEP_CONFIG=1 install_agent ;;
+    4) NATR_KEEP_CONFIG=1 install_agent ;;
     *) echo "❌ 无效选项" >&2; return 1 ;;
   esac
 }

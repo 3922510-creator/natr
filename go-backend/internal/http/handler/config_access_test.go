@@ -18,7 +18,7 @@ import (
 
 func TestPublicConfigGetAllowsBrandKeys(t *testing.T) {
 	router, r := setupConfigAccessTestRouter(t)
-	seedConfigValue(t, r, "app_name", "FLZX Brand")
+	seedConfigValue(t, r, "app_name", "NATR Brand")
 	seedConfigValue(t, r, "app_logo", "logo-data")
 	seedConfigValue(t, r, "app_favicon", "favicon-data")
 	seedConfigValue(t, r, "app_bg_image", "bg-data")
@@ -133,7 +133,7 @@ func TestConfigGetRestrictsNormalUserToExplicitAllowlist(t *testing.T) {
 	seedConfigValue(t, r, "forward_group_order_map", `{"1":{}}`)
 	seedConfigValue(t, r, "captcha_enabled", "true")
 	seedConfigValue(t, r, "forward_compact_mode", "true")
-	seedConfigValue(t, r, "app_name", "FLZX")
+	seedConfigValue(t, r, "app_name", "NATR")
 
 	for _, blocked := range []string{"ip", "forward_group_order_map", "captcha_enabled", "jwt_secret", "cloudflare_secret_key"} {
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/config/get", bytes.NewBufferString(`{"name":"`+blocked+`"}`))
@@ -152,7 +152,7 @@ func TestConfigGetRestrictsNormalUserToExplicitAllowlist(t *testing.T) {
 	}
 
 	for name, want := range map[string]string{
-		"app_name":             "FLZX",
+		"app_name":             "NATR",
 		"forward_compact_mode": "true",
 	} {
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/config/get", bytes.NewBufferString(`{"name":"`+name+`"}`))
@@ -344,7 +344,7 @@ func assertHandlerConfigValue(t *testing.T, rec *httptest.ResponseRecorder, expe
 func TestPublicAndAuthEndpointsSanitizeInternalErrors(t *testing.T) {
 	router, r := setupConfigAccessTestRouter(t)
 	adminToken := mustConfigSession(t, r, 1)
-	seedConfigValue(t, r, "app_name", "FLZX")
+	seedConfigValue(t, r, "app_name", "NATR")
 
 	if err := r.Close(); err != nil {
 		t.Fatalf("close repo: %v", err)

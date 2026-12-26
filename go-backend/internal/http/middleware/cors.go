@@ -31,11 +31,11 @@ func NewOriginPolicy(raw string, trusted []netip.Prefix) (OriginPolicy, error) {
 		// A serialized origin contains only the scheme and authority.
 		if err != nil || origin != "https://"+u.Host || u.Hostname() == "" ||
 			strings.Contains(u.Host, "*") || strings.HasSuffix(u.Host, ":") {
-			return OriginPolicy{}, errors.New("FLZX_ALLOWED_ORIGINS 必须是逗号分隔的 HTTPS 来源")
+			return OriginPolicy{}, errors.New("NATR_ALLOWED_ORIGINS 必须是逗号分隔的 HTTPS 来源")
 		}
 		if port := u.Port(); port != "" {
 			if n, err := strconv.ParseUint(port, 10, 16); err != nil || n == 0 {
-				return OriginPolicy{}, fmt.Errorf("FLZX_ALLOWED_ORIGINS 端口无效: %q", port)
+				return OriginPolicy{}, fmt.Errorf("NATR_ALLOWED_ORIGINS 端口无效: %q", port)
 			}
 		}
 		p.allowed = append(p.allowed, strings.TrimSuffix(strings.ToLower(origin), ":443"))
@@ -82,7 +82,7 @@ func (p OriginPolicy) CORS(next http.Handler) http.Handler {
 		if origin := r.Header.Get("Origin"); origin != "" {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
 			w.Header().Set("Access-Control-Allow-Credentials", "true")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Idempotency-Key, X-FLZX-Browser")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Idempotency-Key, X-NATR-Browser")
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
 		}
 		if r.Method == http.MethodOptions {

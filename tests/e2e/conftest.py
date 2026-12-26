@@ -1,5 +1,5 @@
 """
-Pytest configuration and fixtures for FLZX E2E tests.
+Pytest configuration and fixtures for NATR E2E tests.
 """
 
 import json
@@ -123,7 +123,7 @@ def api_context(playwright: Playwright, backend_url: str) -> Generator[APIReques
         extra_http_headers={
             "Origin": backend_url,
             "Content-Type": "application/json",
-            "X-FLZX-Browser": "1",
+            "X-NATR-Browser": "1",
         },
     )
     try:

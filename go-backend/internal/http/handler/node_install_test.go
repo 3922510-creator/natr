@@ -45,8 +45,8 @@ func TestIndependentAgentRelease(t *testing.T) {
 		{"unversioned", "latest", otherSHA, "", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("FLZX_AGENT_VERSION", tc.tag)
-			t.Setenv("FLZX_INSTALL_SCRIPT_SHA256", tc.sha)
+			t.Setenv("NATR_AGENT_VERSION", tc.tag)
+			t.Setenv("NATR_INSTALL_SCRIPT_SHA256", tc.sha)
 			req := httptest.NewRequest(http.MethodPost, "/api/v1/node/install",
 				strings.NewReader(fmt.Sprintf(`{"id":%d,"mode":"all"}`, id)))
 			rec := httptest.NewRecorder()
@@ -70,7 +70,7 @@ func TestIndependentAgentRelease(t *testing.T) {
 				t.Fatal("installer tag and checksum must come from the same release")
 			}
 			for _, cmd := range []string{out.Data.Docker, out.Data.DockerPrivileged, out.Data.DockerCompose, out.Data.DockerComposePrivileged} {
-				if !strings.Contains(cmd, "/flzx-agent:"+strings.TrimPrefix(tc.wantTag, "agent-")) {
+				if !strings.Contains(cmd, "/natr-agent:"+strings.TrimPrefix(tc.wantTag, "agent-")) {
 					t.Fatal("container tag did not match Agent release")
 				}
 			}
@@ -142,17 +142,17 @@ func TestNodeInstallPanelAddress(t *testing.T) {
 // quoting, existing mount preservation, and the order of destructive operations.
 func TestDockerInstallCommand(t *testing.T) {
 	old := githubRepo
-	githubRepo = "shanyang242/flzx"
+	githubRepo = "3922510-creator/natr"
 	defer func() { githubRepo = old }()
 	for _, tc := range []struct {
 		name, existing, mount, pullFailure, wantName, wantMount, wantImage string
 		fail                                                               bool
 	}{
-		{name: "fresh", wantName: "flzx-agent", wantMount: "/etc/flzx-agent:/etc/flzx-agent", wantImage: "flzx-agent"},
-		{name: "repeat", existing: "flzx-agent", mount: "agent-volume", wantName: "flzx-agent", wantMount: "agent-volume:/etc/flzx-agent", wantImage: "flzx-agent"},
-		{name: "missing-mount", existing: "flzx-agent", fail: true},
-		{name: "multiple-mounts", existing: "flzx-agent", mount: "one\ntwo", fail: true},
-		{name: "pull-failure", existing: "flzx-agent", mount: "keep-me", pullFailure: "all", fail: true},
+		{name: "fresh", wantName: "natr-agent", wantMount: "/etc/natr-agent:/etc/natr-agent", wantImage: "natr-agent"},
+		{name: "repeat", existing: "natr-agent", mount: "agent-volume", wantName: "natr-agent", wantMount: "agent-volume:/etc/natr-agent", wantImage: "natr-agent"},
+		{name: "missing-mount", existing: "natr-agent", fail: true},
+		{name: "multiple-mounts", existing: "natr-agent", mount: "one\ntwo", fail: true},
+		{name: "pull-failure", existing: "natr-agent", mount: "keep-me", pullFailure: "all", fail: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -160,25 +160,25 @@ func TestDockerInstallCommand(t *testing.T) {
 			fake := `#!/usr/bin/env python3
 import json,os,sys
 args=sys.argv[1:]
-with open(os.environ["FLZX_TEST_LOG"],"a") as f:f.write(json.dumps(args)+"\n")
-existing=dict((x.split("=")+["ghcr.io/shanyang242/flzx-agent:3.4.0"])[:2] for x in os.environ["FLZX_TEST_EXISTING"].split(",") if x)
+with open(os.environ["NATR_TEST_LOG"],"a") as f:f.write(json.dumps(args)+"\n")
+existing=dict((x.split("=")+["ghcr.io/3922510-creator/natr-agent:3.4.0"])[:2] for x in os.environ["NATR_TEST_EXISTING"].split(",") if x)
 if args[0]=="inspect":
  if args[2]=="{{.Name}}" or args[2]=="{{.Config.Image}}":
   if args[-1] not in existing:sys.exit(1)
   print("/"+args[-1] if args[2]=="{{.Name}}" else existing[args[-1]])
- else:print(os.environ["FLZX_TEST_MOUNT"])
+ else:print(os.environ["NATR_TEST_MOUNT"])
 elif args[0]=="pull":
- failure=os.environ["FLZX_TEST_PULL_FAILURE"]
+ failure=os.environ["NATR_TEST_PULL_FAILURE"]
  if failure=="all":sys.exit(1)
 `
 			if err := os.WriteFile(filepath.Join(dir, "docker"), []byte(fake), 0o755); err != nil {
 				t.Fatal(err)
 			}
 			t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
-			t.Setenv("FLZX_TEST_LOG", log)
-			t.Setenv("FLZX_TEST_EXISTING", tc.existing)
-			t.Setenv("FLZX_TEST_MOUNT", tc.mount)
-			t.Setenv("FLZX_TEST_PULL_FAILURE", tc.pullFailure)
+			t.Setenv("NATR_TEST_LOG", log)
+			t.Setenv("NATR_TEST_EXISTING", tc.existing)
+			t.Setenv("NATR_TEST_MOUNT", tc.mount)
+			t.Setenv("NATR_TEST_PULL_FAILURE", tc.pullFailure)
 			secret := "secret with '$() and spaces"
 			out, err := exec.Command("sh", "-c", dockerInstallCommand("3.4.0", "panel.example.com:6365", secret, false)).CombinedOutput()
 			if (err != nil) != tc.fail {
@@ -213,7 +213,7 @@ elif args[0]=="pull":
 			if tc.fail {
 				return
 			}
-			for _, want := range []string{tc.wantName, tc.wantMount, "FLZX_AGENT_SECRET=" + secret, "ghcr.io/shanyang242/" + tc.wantImage + ":3.4.0"} {
+			for _, want := range []string{tc.wantName, tc.wantMount, "NATR_AGENT_SECRET=" + secret, "ghcr.io/3922510-creator/" + tc.wantImage + ":3.4.0"} {
 				if !slices.Contains(run, want) {
 					t.Fatalf("missing argument %q in %q", want, run)
 				}
@@ -237,30 +237,30 @@ func TestDockerInstallCommandPrivileged(t *testing.T) {
 
 func TestDockerComposeInstallCommand(t *testing.T) {
 	old := githubRepo
-	githubRepo = "shanyang242/flzx"
+	githubRepo = "3922510-creator/natr"
 	defer func() { githubRepo = old }()
 
 	cmd := dockerComposeInstallCommand("3.4.0", "panel.example.com:6365", "s3cret", false)
 	for _, want := range []string{
-		"mkdir -p /opt/docker/flzx-agent",
-		"(umask 077 && cat > /opt/docker/flzx-agent/docker-compose.yaml.new) <<'EOF'",
-		"/opt/docker/flzx-agent/docker-compose.yaml",
-		"image: ghcr.io/shanyang242/flzx-agent:3.4.0",
-		"container_name: flzx-agent",
+		"mkdir -p /opt/docker/natr-agent",
+		"(umask 077 && cat > /opt/docker/natr-agent/docker-compose.yaml.new) <<'EOF'",
+		"/opt/docker/natr-agent/docker-compose.yaml",
+		"image: ghcr.io/3922510-creator/natr-agent:3.4.0",
+		"container_name: natr-agent",
 		"restart: unless-stopped",
 		"network_mode: host",
 		"      - NET_ADMIN",
-		"      - /etc/flzx-agent:/etc/flzx-agent",
-		`FLZX_AGENT_DATA_DIR: "/etc/flzx-agent"`,
-		`FLZX_AGENT_ADDR: "panel.example.com:6365"`,
-		`FLZX_AGENT_SECRET: "s3cret"`,
-		"chmod 600 /opt/docker/flzx-agent/docker-compose.yaml.new",
-		"docker compose -f /opt/docker/flzx-agent/docker-compose.yaml.new pull",
-		"mv -f /opt/docker/flzx-agent/docker-compose.yaml.new /opt/docker/flzx-agent/docker-compose.yaml",
-		"run --rm --no-deps --entrypoint /bin/sh flzx-agent -c 'rm -f /etc/flzx-agent/.uninstalled'",
-		"if docker container inspect flzx-agent >/dev/null 2>&1; then",
-		"docker rm -f flzx-agent >/dev/null",
-		"docker compose -f /opt/docker/flzx-agent/docker-compose.yaml up -d",
+		"      - /etc/natr-agent:/etc/natr-agent",
+		`NATR_AGENT_DATA_DIR: "/etc/natr-agent"`,
+		`NATR_AGENT_ADDR: "panel.example.com:6365"`,
+		`NATR_AGENT_SECRET: "s3cret"`,
+		"chmod 600 /opt/docker/natr-agent/docker-compose.yaml.new",
+		"docker compose -f /opt/docker/natr-agent/docker-compose.yaml.new pull",
+		"mv -f /opt/docker/natr-agent/docker-compose.yaml.new /opt/docker/natr-agent/docker-compose.yaml",
+		"run --rm --no-deps --entrypoint /bin/sh natr-agent -c 'rm -f /etc/natr-agent/.uninstalled'",
+		"if docker container inspect natr-agent >/dev/null 2>&1; then",
+		"docker rm -f natr-agent >/dev/null",
+		"docker compose -f /opt/docker/natr-agent/docker-compose.yaml up -d",
 	} {
 		if !strings.Contains(cmd, want) {
 			t.Errorf("missing %q in %s", want, cmd)
@@ -307,13 +307,13 @@ func TestDockerComposeInstallFileParses(t *testing.T) {
 	if err := json.Unmarshal(out, &cfg); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	svc := cfg.Services["flzx-agent"]
+	svc := cfg.Services["natr-agent"]
 	if !svc.Privileged {
 		t.Error("privileged switch lost")
 	}
 	for key, want := range map[string]string{
-		"FLZX_AGENT_SECRET": secret,
-		"FLZX_AGENT_ADDR":   addr,
+		"NATR_AGENT_SECRET": secret,
+		"NATR_AGENT_ADDR":   addr,
 	} {
 		// `config` escapes "$" again so its output reads back the same; an
 		// unescaped "$" would have been interpolated away instead.
@@ -357,7 +357,7 @@ func TestDefaultNodeInstallScriptAndReleasePackaging(t *testing.T) {
 	workflow := string(workflowBytes)
 	for _, want := range []string{
 		`bash .github/scripts/agent-bundle.sh "$TAG" "$GITHUB_REPOSITORY" artifacts`,
-		`sha256sum -c flzx-agent-amd64.sha256 flzx-agent-arm64.sha256 install.sh.sha256`,
+		`sha256sum -c natr-agent-amd64.sha256 natr-agent-arm64.sha256 install.sh.sha256`,
 		`echo "$INSTALL_SHA  install.sh" | sha256sum -c -`,
 		`gh release create "$TAG" artifacts/*`,
 	} {

@@ -855,9 +855,10 @@ func (h *Handler) nodeInstall(w http.ResponseWriter, r *http.Request) {
 	}
 	// Component releases have a namespaced Git tag but a numeric container tag.
 	version := strings.TrimPrefix(tag, "agent-")
-	scriptURL := fmt.Sprintf("https://github.com/%s/releases/latest/download/install.sh", githubRepo)
-	if tag != "latest" {
-		scriptURL = fmt.Sprintf("https://github.com/%s/releases/download/%s/install.sh", githubRepo, tag)
+	scriptURL, err := agentInstallerURL(tag, expectedSHA, os.Getenv("NATR_AGENT_ARTIFACT_ROOT"))
+	if err != nil {
+		response.WriteJSON(w, response.ErrDefault(err.Error()))
+		return
 	}
 
 	// Keep the verified release origin independent of user-provided arguments.
@@ -888,24 +889,47 @@ func (h *Handler) nodeInstall(w http.ResponseWriter, r *http.Request) {
 }
 
 var agentReleaseTag = regexp.MustCompile(`^(agent-)?[0-9][0-9A-Za-z.-]{0,127}$`)
+var agentArtifactRootPattern = regexp.MustCompile(`^https://[0-9A-Za-z.-]+(:[0-9]+)?(/[0-9A-Za-z_.-]+)*/?$`)
+
+func agentInstallerURL(tag, digest, root string) (string, error) {
+	root = strings.TrimSpace(root)
+	if root == "" {
+		if tag == "latest" {
+			return fmt.Sprintf("https://github.com/%s/releases/latest/download/install.sh", githubRepo), nil
+		}
+		return fmt.Sprintf("https://github.com/%s/releases/download/%s/install.sh", githubRepo, tag), nil
+	}
+	if !agentArtifactRootPattern.MatchString(root) {
+		return "", errors.New("NATR_AGENT_ARTIFACT_ROOT 必须为不带凭据或参数的 HTTPS 发布目录")
+	}
+	for _, part := range strings.Split(root, "/") {
+		if part == "." || part == ".." {
+			return "", errors.New("NATR_AGENT_ARTIFACT_ROOT 不允许相对路径")
+		}
+	}
+	if !strings.HasPrefix(tag, "agent-") || !agentReleaseTag.MatchString(tag) || strings.Contains(tag, "..") || strings.HasSuffix(tag, ".") || !isValidSHA256Hex(digest) {
+		return "", errors.New("自托管 Agent 要求 agent- 开头的固定版本及安装脚本 SHA-256")
+	}
+	return strings.TrimRight(root, "/") + "/" + tag + "/install.sh", nil
+}
 
 // Never reuse the embedded install.sh digest for a different release. Only
 // unpinned local builds may download both the installer and its checksum.
 func agentRelease() (string, string, error) {
 	pinned := strings.TrimSpace(pinnedReleaseVersion)
-	tag := strings.TrimSpace(os.Getenv("FLZX_AGENT_VERSION"))
+	tag := strings.TrimSpace(os.Getenv("NATR_AGENT_VERSION"))
 	if tag == "" {
 		tag = pinned
 	}
 	if tag != "" && (!agentReleaseTag.MatchString(tag) || strings.Contains(tag, "..") || strings.HasSuffix(tag, ".")) {
-		return "", "", errors.New("FLZX_AGENT_VERSION 应为完整版本号或 agent- 开头的节点发布标签")
+		return "", "", errors.New("NATR_AGENT_VERSION 应为完整版本号或 agent- 开头的节点发布标签")
 	}
-	digest := strings.ToLower(strings.TrimSpace(os.Getenv("FLZX_INSTALL_SCRIPT_SHA256")))
+	digest := strings.ToLower(strings.TrimSpace(os.Getenv("NATR_INSTALL_SCRIPT_SHA256")))
 	if digest == "" && tag == pinned {
 		digest = strings.ToLower(strings.TrimSpace(pinnedInstallScriptSHA256))
 	}
 	if (tag != "" || digest != "") && !isValidSHA256Hex(digest) {
-		return "", "", errors.New("请配置与 Agent 版本匹配的 FLZX_INSTALL_SCRIPT_SHA256")
+		return "", "", errors.New("请配置与 Agent 版本匹配的 NATR_INSTALL_SCRIPT_SHA256")
 	}
 	if tag == "" {
 		tag = "latest"
@@ -1000,12 +1024,12 @@ func dockerInstallCommand(version, panelAddr, secret string, privileged bool) st
 		privilegedFlag = " --privileged"
 	}
 	script := fmt.Sprintf(`set -eu
-name=flzx-agent
-data=/etc/flzx-agent
-destination=/etc/flzx-agent
-current=$(docker inspect -f '{{.Name}}' flzx-agent 2>/dev/null || true)
+name=natr-agent
+data=/etc/natr-agent
+destination=/etc/natr-agent
+current=$(docker inspect -f '{{.Name}}' natr-agent 2>/dev/null || true)
 if [ -n "$current" ]; then
-  data=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/etc/flzx-agent"}}{{if eq .Type "volume"}}{{.Name}}{{else}}{{.Source}}{{end}}{{println}}{{end}}{{end}}' "$name")
+  data=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/etc/natr-agent"}}{{if eq .Type "volume"}}{{.Name}}{{else}}{{.Source}}{{end}}{{println}}{{end}}{{end}}' "$name")
   case "$data" in ''|*'
 '*) echo '无法唯一识别节点数据挂载，重装已停止' >&2; exit 1;; esac
 fi
@@ -1013,11 +1037,11 @@ image=%s
 docker pull "$image"
 if [ -n "$current" ]; then docker rm -f "$name"; fi
 # Re-arm only this explicit installation, never an automatic restart.
-docker run --rm -v "$data:$destination" --entrypoint /bin/sh "$image" -c 'rm -f /etc/flzx-agent/.uninstalled'
+docker run --rm -v "$data:$destination" --entrypoint /bin/sh "$image" -c 'rm -f /etc/natr-agent/.uninstalled'
 docker run -d --name "$name" --restart unless-stopped --network host --cap-add NET_ADMIN%s \
-  -v "$data:$destination" -e FLZX_AGENT_DATA_DIR="$destination" \
-  -e FLZX_AGENT_ADDR=%s -e FLZX_AGENT_SECRET=%s "$image"`,
-		shellQuote("ghcr.io/"+owner+"/flzx-agent:"+version), privilegedFlag, shellQuote(panelAddr), shellQuote(secret))
+  -v "$data:$destination" -e NATR_AGENT_DATA_DIR="$destination" \
+  -e NATR_AGENT_ADDR=%s -e NATR_AGENT_SECRET=%s "$image"`,
+		shellQuote("ghcr.io/"+owner+"/natr-agent:"+version), privilegedFlag, shellQuote(panelAddr), shellQuote(secret))
 	return "sh -c " + shellQuote(script)
 }
 
@@ -1033,32 +1057,32 @@ func dockerComposeInstallCommand(version, panelAddr, secret string, privileged b
 	value := func(v string) string { return strconv.Quote(strings.ReplaceAll(v, "$", "$$")) }
 	return fmt.Sprintf(`(
 set -eu
-mkdir -p /opt/docker/flzx-agent
+mkdir -p /opt/docker/natr-agent
 # The file holds the node secret: create it unreadable to other users.
-(umask 077 && cat > /opt/docker/flzx-agent/docker-compose.yaml.new) <<'EOF'
+(umask 077 && cat > /opt/docker/natr-agent/docker-compose.yaml.new) <<'EOF'
 services:
-  flzx-agent:
-    image: ghcr.io/%s/flzx-agent:%s
-    container_name: flzx-agent
+  natr-agent:
+    image: ghcr.io/%s/natr-agent:%s
+    container_name: natr-agent
     restart: unless-stopped
     network_mode: host
     cap_add:
       - NET_ADMIN
 %s    volumes:
-      - /etc/flzx-agent:/etc/flzx-agent
+      - /etc/natr-agent:/etc/natr-agent
     environment:
-      FLZX_AGENT_DATA_DIR: "/etc/flzx-agent"
-      FLZX_AGENT_ADDR: %s
-      FLZX_AGENT_SECRET: %s
+      NATR_AGENT_DATA_DIR: "/etc/natr-agent"
+      NATR_AGENT_ADDR: %s
+      NATR_AGENT_SECRET: %s
 EOF
-chmod 600 /opt/docker/flzx-agent/docker-compose.yaml.new
-docker compose -f /opt/docker/flzx-agent/docker-compose.yaml.new pull
-mv -f /opt/docker/flzx-agent/docker-compose.yaml.new /opt/docker/flzx-agent/docker-compose.yaml
-if docker container inspect flzx-agent >/dev/null 2>&1; then
-  docker rm -f flzx-agent >/dev/null
+chmod 600 /opt/docker/natr-agent/docker-compose.yaml.new
+docker compose -f /opt/docker/natr-agent/docker-compose.yaml.new pull
+mv -f /opt/docker/natr-agent/docker-compose.yaml.new /opt/docker/natr-agent/docker-compose.yaml
+if docker container inspect natr-agent >/dev/null 2>&1; then
+  docker rm -f natr-agent >/dev/null
 fi
-docker compose -f /opt/docker/flzx-agent/docker-compose.yaml run --rm --no-deps --entrypoint /bin/sh flzx-agent -c 'rm -f /etc/flzx-agent/.uninstalled'
-docker compose -f /opt/docker/flzx-agent/docker-compose.yaml up -d
+docker compose -f /opt/docker/natr-agent/docker-compose.yaml run --rm --no-deps --entrypoint /bin/sh natr-agent -c 'rm -f /etc/natr-agent/.uninstalled'
+docker compose -f /opt/docker/natr-agent/docker-compose.yaml up -d
 )`,
 		owner, version, privilegedLine, value(panelAddr), value(secret))
 }

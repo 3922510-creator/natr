@@ -18,8 +18,8 @@ import (
 
 func newOriginTestApp(t *testing.T, origins string) http.Handler {
 	t.Helper()
-	t.Setenv("FLZX_ALLOWED_ORIGINS", origins)
-	t.Setenv("FLZX_TRUSTED_PROXIES", "192.0.2.10")
+	t.Setenv("NATR_ALLOWED_ORIGINS", origins)
+	t.Setenv("NATR_TRUSTED_PROXIES", "192.0.2.10")
 	cfg := config.FromEnv()
 	cfg.DBType, cfg.DatabaseURL, cfg.DBPath = "sqlite", "", filepath.Join(t.TempDir(), "panel.db")
 	a, err := New(cfg)
@@ -100,7 +100,7 @@ func TestBrowserOrigins(t *testing.T) {
 				}
 				if method == http.MethodOptions {
 					allowed := rec.Header().Get("Access-Control-Allow-Headers")
-					if rec.Code != http.StatusNoContent || tc.origin != "" && (strings.Contains(allowed, "Authorization") || !strings.Contains(allowed, "X-FLZX-Browser") || rec.Header().Get("Access-Control-Expose-Headers") != "" || !strings.Contains(allowed, "Idempotency-Key")) {
+					if rec.Code != http.StatusNoContent || tc.origin != "" && (strings.Contains(allowed, "Authorization") || !strings.Contains(allowed, "X-NATR-Browser") || rec.Header().Get("Access-Control-Expose-Headers") != "" || !strings.Contains(allowed, "Idempotency-Key")) {
 						t.Errorf("preflight: %d %v", rec.Code, rec.Header())
 					}
 				} else if rec.Code != http.StatusOK {
@@ -112,8 +112,8 @@ func TestBrowserOrigins(t *testing.T) {
 }
 
 func TestWebSocketOrigins(t *testing.T) {
-	t.Setenv("FLZX_INIT_ADMIN_USER", "origin-admin")
-	t.Setenv("FLZX_INIT_ADMIN_PASSWORD", "origin-test-password")
+	t.Setenv("NATR_INIT_ADMIN_USER", "origin-admin")
+	t.Setenv("NATR_INIT_ADMIN_PASSWORD", "origin-test-password")
 	router := newOriginTestApp(t, "https://ui.example")
 	server := httptest.NewServer(router)
 	defer server.Close()
@@ -147,14 +147,14 @@ func TestWebSocketOrigins(t *testing.T) {
 
 func TestInvalidBrowserOriginsStopStartup(t *testing.T) {
 	for _, value := range []string{"*", "null", "https://*.example", "http://ui.example", "https://user@ui.example", "https://ui.example/path", "https://ui.example:65536"} {
-		t.Setenv("FLZX_ALLOWED_ORIGINS", value)
+		t.Setenv("NATR_ALLOWED_ORIGINS", value)
 		cfg := config.FromEnv()
 		cfg.DBType, cfg.DatabaseURL, cfg.DBPath = "sqlite", "", filepath.Join(t.TempDir(), "panel.db")
 		a, err := New(cfg)
 		if err == nil {
 			a.Shutdown(context.Background())
 			t.Errorf("accepted %q", value)
-		} else if !strings.Contains(err.Error(), "FLZX_ALLOWED_ORIGINS") {
+		} else if !strings.Contains(err.Error(), "NATR_ALLOWED_ORIGINS") {
 			t.Errorf("unexpected startup error: %v", err)
 		}
 	}

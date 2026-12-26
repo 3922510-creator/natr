@@ -20,19 +20,19 @@ jobs:
       - name: Verify Compose compatibility and overrides
         env:
           JWT_SECRET: placeholder
-          FLZX_VERSION: 1.0.3
+          NATR_VERSION: 1.0.3
         run: |
           compose() { docker compose -f docker-compose-v4.yml config --images | sort; }
-          diff -u <(printf '%s\n' ghcr.io/shanyang242/flzx-panel-{backend,frontend}:1.0.3) <(compose)
-          export FLZX_FRONTEND_VERSION=1.0.4
-          diff -u <(printf '%s\n' ghcr.io/shanyang242/flzx-panel-backend:1.0.3 ghcr.io/shanyang242/flzx-panel-frontend:1.0.4) <(compose)
-          export FLZX_BACKEND_VERSION=1.0.5
-          export FLZX_AGENT_VERSION=agent-1.0.6
+          diff -u <(printf '%s\n' ghcr.io/3922510-creator/natr-panel-{backend,frontend}:1.0.3) <(compose)
+          export NATR_FRONTEND_VERSION=1.0.4
+          diff -u <(printf '%s\n' ghcr.io/3922510-creator/natr-panel-backend:1.0.3 ghcr.io/3922510-creator/natr-panel-frontend:1.0.4) <(compose)
+          export NATR_BACKEND_VERSION=1.0.5
+          export NATR_AGENT_VERSION=agent-1.0.6
           docker compose -f docker-compose-v4.yml config --format json | jq -e '
-            .services.frontend.image == "ghcr.io/shanyang242/flzx-panel-frontend:1.0.4" and
-            .services.backend.image == "ghcr.io/shanyang242/flzx-panel-backend:1.0.5" and
-            .services.backend.environment.FLZX_VERSION == "1.0.5" and
-            .services.backend.environment.FLZX_AGENT_VERSION == "agent-1.0.6"'
+            .services.frontend.image == "ghcr.io/3922510-creator/natr-panel-frontend:1.0.4" and
+            .services.backend.image == "ghcr.io/3922510-creator/natr-panel-backend:1.0.5" and
+            .services.backend.environment.NATR_VERSION == "1.0.5" and
+            .services.backend.environment.NATR_AGENT_VERSION == "agent-1.0.6"'
 
   frontend:
     name: Build Frontend
@@ -77,7 +77,7 @@ jobs:
       # breaks or asks for something that was never recorded.
       - name: Check online demo
         run: |
-          VITE_DEMO=true VITE_BASE=/flzx/demo/ pnpm exec vite build --outDir dist-demo
+          VITE_DEMO=true VITE_BASE=/natr/demo/ pnpm exec vite build --outDir dist-demo
           node scripts/demo/check.mjs dist-demo
 
   backend:
@@ -131,14 +131,14 @@ jobs:
             --cache-from type=gha,scope=backend-image \
             --cache-to type=gha,mode=max,scope=backend-image \
             --load \
-            -t flzx-backend-ci \
+            -t natr-backend-ci \
             -f go-backend/Dockerfile \
             .
 
       - name: Check backend health endpoint
         run: |
-          docker network create flzx-ci
-          docker run -d --network flzx-ci --network-alias backend --name flzx-backend-ci -p 127.0.0.1:6365:6365 -e JWT_SECRET=ci-secret flzx-backend-ci
+          docker network create natr-ci
+          docker run -d --network natr-ci --network-alias backend --name natr-backend-ci -p 127.0.0.1:6365:6365 -e JWT_SECRET=ci-secret natr-backend-ci
           ready=0
           for i in $(seq 1 30); do
             if [ "$(curl -fsS http://127.0.0.1:6365/flow/test 2>/dev/null || true)" = "test" ]; then
@@ -151,9 +151,9 @@ jobs:
             echo "backend did not become ready on /flow/test"; exit 1
           fi
           echo "ok: /flow/test responded with test"
-          docker exec flzx-backend-ci sh -c 'wget --no-verbose --tries=1 --spider http://localhost:6365/flow/test'
-          docker exec flzx-backend-ci wget -q --spider http://127.0.0.1:6365/flow/test
-          if docker exec flzx-backend-ci wget --no-verbose --tries=1 --spider http://127.0.0.1:1/flow/test; then
+          docker exec natr-backend-ci sh -c 'wget --no-verbose --tries=1 --spider http://localhost:6365/flow/test'
+          docker exec natr-backend-ci wget -q --spider http://127.0.0.1:6365/flow/test
+          if docker exec natr-backend-ci wget --no-verbose --tries=1 --spider http://127.0.0.1:1/flow/test; then
             echo "health probe returned success for a closed port"
             exit 1
           fi
@@ -161,24 +161,24 @@ jobs:
       - name: Build and check Nginx with the panel
         id: panel-frontend
         run: |
-          docker buildx build --pull --platform linux/amd64 --load -t flzx-frontend-ci ./vite-frontend
-          docker run --rm --network flzx-ci flzx-frontend-ci nginx -t
-          docker run -d --network flzx-ci --name flzx-frontend-ci -p 127.0.0.1:8080:80 flzx-frontend-ci
+          docker buildx build --pull --platform linux/amd64 --load -t natr-frontend-ci ./vite-frontend
+          docker run --rm --network natr-ci natr-frontend-ci nginx -t
+          docker run -d --network natr-ci --name natr-frontend-ci -p 127.0.0.1:8080:80 natr-frontend-ci
           curl --retry 5 --retry-connrefused -fsS -D headers.txt http://127.0.0.1:8080/ -o index.html
           grep -qi '^content-security-policy:' headers.txt
           grep -q 'id="root"' index.html
           test "$(curl -fsS http://127.0.0.1:8080/flow/test)" = test
 
       - name: Scan backend runtime image
-        run: bash .github/scripts/scan-image.sh docker:flzx-backend-ci linux/amd64
+        run: bash .github/scripts/scan-image.sh docker:natr-backend-ci linux/amd64
 
       - name: Scan frontend runtime image
         if: ${{ !cancelled() && steps.panel-frontend.outcome == 'success' }}
-        run: bash .github/scripts/scan-image.sh docker:flzx-frontend-ci linux/amd64
+        run: bash .github/scripts/scan-image.sh docker:natr-frontend-ci linux/amd64
 
       - name: Panel log
         if: always()
-        run: docker logs flzx-backend-ci 2>&1 | tail -50 || true
+        run: docker logs natr-backend-ci 2>&1 | tail -50 || true
 
   agent:
     name: Build Agent
@@ -217,14 +217,14 @@ jobs:
 
       - name: Verify and scan the Agent runtime image
         run: |
-          CGO_ENABLED=0 go build -o docker/flzx-agent-amd64 .
-          docker build --pull -t flzx-agent-ci ./docker
-          docker run --rm --network none --entrypoint /bin/sh flzx-agent-ci -ec '
-            for role in flzx-agent flzx-realm flzx-meter; do test "$(id -u "$role")" -ne 0; done
+          CGO_ENABLED=0 go build -o docker/natr-agent-amd64 .
+          docker build --pull -t natr-agent-ci ./docker
+          docker run --rm --network none --entrypoint /bin/sh natr-agent-ci -ec '
+            for role in natr-agent natr-realm natr-meter; do test "$(id -u "$role")" -ne 0; done
             nft --version
-            /usr/local/share/flzx-agent/realm -v
-            test -x /usr/local/bin/flzx-agent
-            sh -n /usr/local/bin/flzx-agent-entrypoint
+            /usr/local/share/natr-agent/realm -v
+            test -x /usr/local/bin/natr-agent
+            sh -n /usr/local/bin/natr-agent-entrypoint
           '
-          sh docker/check-isolation.sh flzx-agent-ci
-          bash ../.github/scripts/scan-image.sh docker:flzx-agent-ci linux/amd64
+          sh docker/check-isolation.sh natr-agent-ci
+          bash ../.github/scripts/scan-image.sh docker:natr-agent-ci linux/amd64

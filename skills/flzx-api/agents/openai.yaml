@@ -1,4 +1,0 @@
-interface:
-  display_name: "FLZX 网页接口参考"
-  short_description: "说明 FLZX 面板的权限、操作和计量单位"
-  default_prompt: "使用 $flzx-api 说明网页上查询可用隧道及转发规则的步骤和权限。"

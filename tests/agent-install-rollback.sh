@@ -7,11 +7,11 @@ trap 'rm -rf "$work"' EXIT
 
 # Load the installer through its exit option. Never inherit an install request.
 set --
-SERVER_ADDR= SECRET= FLZX_KEEP_CONFIG=0
+SERVER_ADDR= SECRET= NATR_KEEP_CONFIG=0
 AGENT_ETC_ROOT="$work/etc"
 SERVICE_MANAGER=systemd
 source "$root/install.sh" <<<3 >/dev/null
-[[ $INSTALL_DIR == "$work/etc/flzx-agent" ]]
+[[ $INSTALL_DIR == "$work/etc/natr-agent" ]]
 set -u
 
 chown() { :; }
@@ -26,7 +26,7 @@ systemctl() {
     stop) rm -f "$work/active" ;;
     daemon-reload|enable) : ;;
     start)
-      if cmp -s "$work/original" "$INSTALL_DIR/flzx-agent"; then
+      if cmp -s "$work/original" "$INSTALL_DIR/natr-agent"; then
         touch "$work/active"
         return
       fi
@@ -44,18 +44,18 @@ systemctl() {
 
 mkdir -p "$INSTALL_DIR" "$(dirname "$AGENT_SYSTEMD_SERVICE_FILE")"
 echo old-agent > "$work/original"
-cp "$work/original" "$INSTALL_DIR/flzx-agent"
+cp "$work/original" "$INSTALL_DIR/natr-agent"
 echo identity > "$INSTALL_DIR/config.json"
 echo original-unit > "$AGENT_SYSTEMD_SERVICE_FILE"
 touch "$work/active"
 
 check_rollback() {
-  if FLZX_KEEP_CONFIG=1 install_agent; then
+  if NATR_KEEP_CONFIG=1 install_agent; then
     echo "unexpected upgrade success" >&2
     exit 1
   fi
   test -f "$work/active"
-  cmp "$work/original" "$INSTALL_DIR/flzx-agent"
+  cmp "$work/original" "$INSTALL_DIR/natr-agent"
   grep -qx identity "$INSTALL_DIR/config.json"
   grep -qx original-unit "$AGENT_SYSTEMD_SERVICE_FILE"
 }

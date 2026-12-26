@@ -1,4 +1,4 @@
-# FLZX 独立 TCP 协议过滤器
+# NATR 独立 TCP 协议过滤器
 
 这是供本机验证的独立命令。面板的[协议屏蔽](../../../doc/guide/servers.md#屏蔽协议)由 Linux Agent 直接调用同一个 Go 包，无需额外部署此命令。
 
@@ -13,7 +13,7 @@ go test ./internal/tcpfilter -count=1
 手动试跑时，先在 `127.0.0.1:28080` 准备一个测试服务。下面的命令只在本机监听，屏蔽明文 HTTP 和 SOCKS，允许 TLS 通过。
 
 ```sh
-go run ./cmd/flzx-tcp-filter -listen 127.0.0.1:18080 -upstream 127.0.0.1:28080 -block-http -block-socks
+go run ./cmd/natr-tcp-filter -listen 127.0.0.1:18080 -upstream 127.0.0.1:28080 -block-http -block-socks
 ```
 
 按 Ctrl+C 停止。命令在标准输出打印该次运行的 JSON 统计，不记录请求内容。上游必须是固定的回环 IP 和端口，且端口须与入口不同。省略 `-listen` 时系统会在 `127.0.0.1` 上分配临时端口。
@@ -30,7 +30,7 @@ go run ./cmd/flzx-tcp-filter -listen 127.0.0.1:18080 -upstream 127.0.0.1:28080 -
 | `-buffer-budget-mib` | 过滤器缓冲总预算，默认 256 MiB。按默认单向缓冲值最多同时接收 227 个连接 |
 | `-server-first` | 允许服务端先发欢迎消息。此时会提前连接上游，客户端数据仍须通过检查 |
 | `-send-proxy-v1` | 用实际 TCP 连接地址生成 PROXY v1 头。仅对已启用对应接收功能的本机上游开启 |
-| `-realm-ip-hash` | 为 FLZX 的多目标等权 IP 哈希规则保留分流结果。需使用 IPv4 回环上游 |
+| `-realm-ip-hash` | 为 NATR 的多目标等权 IP 哈希规则保留分流结果。需使用 IPv4 回环上游 |
 
 默认先检查客户端数据，命中时不连接上游。只检查每条连接的开头，最多缓存 257 字节，支持跨多次读取判定。放行后原样转发已读数据，再双向中继。特征匹配可能误判或漏判，无法识别加密内容中的协议或连接中途切换的协议。
 
@@ -39,12 +39,12 @@ go run ./cmd/flzx-tcp-filter -listen 127.0.0.1:18080 -upstream 127.0.0.1:28080 -
 [Realm 2.9.6](https://github.com/zhboner/realm/blob/v2.9.6/realm_core/src/tcp/middle.rs) 先根据 TCP 连接对端选择目标，之后才读取 PROXY 头。请给使用 `iphash` 的入口设置 `Config.RealmIPHash` 或命令行开关。下面的示例假定 Realm 在 `127.0.0.1:28080` 监听并已设置 `accept_proxy = true`。
 
 ```sh
-go run ./cmd/flzx-tcp-filter -listen 127.0.0.1:18080 -upstream 127.0.0.1:28080 -block-socks -realm-ip-hash -send-proxy-v1
+go run ./cmd/natr-tcp-filter -listen 127.0.0.1:18080 -upstream 127.0.0.1:28080 -block-socks -realm-ip-hash -send-proxy-v1
 ```
 
 过滤器按客户端 IP 查找 [Realm 哈希环](../../internal/tcpfilter/realm_iphash.go)上的区间，用同一区间的 `127.77.x.x` 地址连接本机 Realm。整个进程只需一张固定表，无需按客户保存状态。入口可用 IPv4、IPv6 或双栈。上游必须能接受来自该回环地址段的 TCP 连接。无法绑定选定地址时连接失败，不降级为固定源地址。
 
-该模式针对 FLZX 生成的等权目标列表和 Realm 2.9.6。自定义权重不适用。升级 Realm 时需重新对比直连和经过过滤器的选路。PROXY 头仍使用真实连接地址，需要传递真实来源时另外启用 `-send-proxy-v1`。不要把回环地址当作客户端身份。
+该模式针对 NATR 生成的等权目标列表和 Realm 2.9.6。自定义权重不适用。升级 Realm 时需重新对比直连和经过过滤器的选路。PROXY 头仍使用真实连接地址，需要传递真实来源时另外启用 `-send-proxy-v1`。不要把回环地址当作客户端身份。
 
 ## 内存和并发
 

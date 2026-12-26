@@ -184,7 +184,7 @@ func (h *Handler) testTelegram(w http.ResponseWriter, r *http.Request, cfg model
 	}
 	t.nextTest = time.Now().Add(10 * time.Second)
 	t.mu.Unlock()
-	err := h.sendTelegram(r.Context(), cfg, "FLZX · 通知测试\n这是一条模拟消息，未发生真实登录。")
+	err := h.sendTelegram(r.Context(), cfg, "NATR · 通知测试\n这是一条模拟消息，未发生真实登录。")
 	cfg.LastTestAt = time.Now().UnixMilli()
 	cfg.LastTestResult = "测试消息已发送"
 	if err != nil {

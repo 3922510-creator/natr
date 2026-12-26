@@ -183,7 +183,7 @@ export function InstallCommandModal({
               <>
                 {t("在已安装 Docker Compose 的服务器上执行，配置写入")}{" "}
                 <code className={`${INLINE_CODE} inline-block`}>
-                  /opt/docker/flzx-agent/docker-compose.yaml
+                  /opt/docker/natr-agent/docker-compose.yaml
                 </code>
               </>
             )}
@@ -243,7 +243,7 @@ export function InstallCommandModal({
               <ul className="list-disc space-y-1 pl-3.5">
                 <li>
                   {t("使用 host 网络，数据保存在宿主机")}{" "}
-                  <code className={INLINE_CODE}>/etc/flzx-agent</code>{" "}
+                  <code className={INLINE_CODE}>/etc/natr-agent</code>{" "}
                   {t("；请勿与一键脚本安装的 agent 同时运行。")}
                 </li>
                 <li>{t("拉取新镜像后重建容器即可完成 agent 更新。")}</li>
@@ -261,14 +261,14 @@ export function InstallCommandModal({
               <ul className="list-disc space-y-1 pl-3.5">
                 <li>
                   {t("自动创建")}{" "}
-                  <code className={INLINE_CODE}>/opt/docker/flzx-agent</code>{" "}
+                  <code className={INLINE_CODE}>/opt/docker/natr-agent</code>{" "}
                   {t(
-                    "并设置 600 权限；启动前会自动替换已存在的 flzx-agent 容器。",
+                    "并设置 600 权限；启动前会自动替换已存在的 natr-agent 容器。",
                   )}
                 </li>
                 <li>
                   {t("使用 host 网络，数据保存在宿主机")}{" "}
-                  <code className={INLINE_CODE}>/etc/flzx-agent</code>。
+                  <code className={INLINE_CODE}>/etc/natr-agent</code>。
                 </li>
                 <li>{t("Compose 文件包含节点密钥，请妥善保管。")}</li>
               </ul>

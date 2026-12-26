@@ -1,7 +1,9 @@
-# FLZX 发布步骤
+# NATR 发布步骤
+
+只使用 NATR 仓库自身的 Git 标签、Release 和 GHCR 镜像。仓库未开启 Actions 时，仍可用 `deploy/panel/build.sh` 与 `deploy/agent/build.sh` 本地打包并单独发布；构建和推送源码本身不等于发布。私有仓库的原生节点安装推荐走经过摘要校验的[自托管发布目录](../deploy/agent/README.md)。
 
 1. 确认本次变更的兼容范围。在 `doc/changelog.md` 添加版本、日期和升级说明，涉及节点重启时标明影响。不同组件共用一个数字版本号时，用带组件前缀的标签区分各节。脚本优先读取与完整标签同名的一节。
-2. 将代码和更新日志合入 `main`，检查对应提交的 CI。打开 [Build and Push Images](https://github.com/shanyang242/flzx/actions/workflows/docker-build.yml)，选择 `main`、数字版本号和发布范围。也可以直接推送下表格式的 Git 标签。两种触发方式选一种即可。
+2. 将代码和更新日志合入 `main`，检查对应提交的 CI。打开 [Build and Push Images](https://github.com/3922510-creator/natr/actions/workflows/docker-build.yml)，选择 `main`、数字版本号和发布范围。也可以直接推送下表格式的 Git 标签。两种触发方式选一种即可。
 3. 检查 GitHub Release 附件和 GHCR 的 Linux AMD64、ARM64 镜像。正式环境需要另行[更新容器或节点](../doc/guide/upgrade.md)。
 
 | 范围 | Git 标签格式 | 构建镜像 | 发布附件 |

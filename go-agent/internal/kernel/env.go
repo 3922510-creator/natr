@@ -18,7 +18,7 @@ var allowedChildEnvKeys = []string{
 }
 
 // childProcessEnv returns a minimal environment for managed child processes
-// (realm, nft) so parent secrets such as FLZX_AGENT_SECRET never leak.
+// (realm, nft) so parent secrets such as NATR_AGENT_SECRET never leak.
 func childProcessEnv() []string {
 	env := make([]string, 0, len(allowedChildEnvKeys))
 	for _, key := range allowedChildEnvKeys {

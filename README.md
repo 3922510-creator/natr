@@ -2,15 +2,15 @@
   <img src="doc/public/logo.png" alt="" width="72" height="72">
 </p>
 
-<h1 align="center">FLZX</h1>
+<h1 align="center">NATR</h1>
 
 <p align="center"><strong>轻量的多用户 TCP / UDP 端口转发面板</strong></p>
 
 <p align="center">
-  <a href="https://shanyang242.github.io/flzx/demo/"><strong>在线演示</strong></a> ·
-  <a href="https://shanyang242.github.io/flzx/">文档</a> ·
+  <a href="doc/index.md">文档</a> ·
+  <a href="deploy/panel/README.md">从源码安装</a> ·
   <a href="#界面预览">截图</a> ·
-  <a href="https://github.com/shanyang242/flzx/releases">下载</a> ·
+  <a href="https://github.com/3922510-creator/natr/releases">下载</a> ·
   <a href="doc/changelog.md">更新日志</a>
 </p>
 
@@ -19,11 +19,11 @@
   <a href="doc/screenshots/desktop-overview-dark.png"><img src="doc/screenshots/desktop-overview-dark.png" width="49%" alt="桌面端深色概览，显示服务器、隧道、转发规则和近 24 小时流量"></a>
 </p>
 
-FLZX 支持在电脑和手机浏览器中集中管理多台服务器的端口转发。管理员负责接入服务器、分配隧道和设置配额。普通用户可以在授权范围内创建自己的规则，随时查看用量和套餐余量。
+NATR 支持在电脑和手机浏览器中集中管理多台服务器的端口转发。管理员负责接入服务器、分配隧道和设置配额。普通用户可以在授权范围内创建自己的规则，随时查看用量和套餐余量。
 
-FLZX 是个人自用的开源端口转发管理工具，基于 [FLYX](https://github.com/kure29/flyx) 二次开发，目前处于测试阶段。
+NATR 源自 [FLZX](https://github.com/shanyang242/flzx)，现在由本仓库独立维护、独立构建和发布。面板和 Agent 不跟随上游版本，也不使用上游安装产物。来源及许可见 [NOTICE](NOTICE) 与 [LICENSE](LICENSE)。Realm 是独立的上游依赖，仍固定版本并校验下载。
 
-> **反馈范围**　[GitHub Issues](https://github.com/shanyang242/flzx/issues/new?template=bug_report.yml) 仅接受 FLZX 自身的软件缺陷反馈。本项目不提供服务器、转发线路或代搭建服务，也不为商业运营或第三方业务提供技术支持。
+> **反馈范围**　[GitHub Issues](https://github.com/3922510-creator/natr/issues/new?template=bug_report.yml) 仅接受 NATR 自身的软件缺陷反馈。本项目不提供服务器、转发线路或代搭建服务，也不为商业运营或第三方业务提供技术支持。
 >
 > **仅供技术交流与学习。** 请在自己拥有或已获授权的环境中使用，自行承担使用风险。详见[免责声明](#免责声明)。
 
@@ -50,7 +50,7 @@ FLZX 是个人自用的开源端口转发管理工具，基于 [FLYX](https://gi
 
 ## 快速上手
 
-面板和节点均支持 Linux AMD64 / ARM64。面板通过 Docker Compose 部署前后端两个容器，使用 SQLite 保存数据。
+面板和节点均支持 Linux AMD64 / ARM64。当前可[从源码构建面板](deploy/panel/README.md)和[构建自托管 Agent](deploy/agent/README.md)；Docker Compose 用于已经发布并可访问的 NATR 镜像。现役 FLZX 不自动迁移；NATR 改用了独立的服务、配置目录和节点运行标识，不要用新装脚本覆盖旧节点。
 
 1. 首次[安装面板](doc/guide/install.md)时，选择完整发布版本并使用空的 SQLite 数据卷。配置 HTTPS 入口，首次登录后修改默认账号和密码。
 2. 在「设置 → 基本」填写节点可访问的面板后端地址。在「服务器」添加机器、设置端口范围，用面板生成的命令[安装配套 Agent](doc/guide/agent.md)，等待节点上线。
@@ -60,7 +60,7 @@ FLZX 是个人自用的开源端口转发管理工具，基于 [FLYX](https://gi
 
 ## 界面预览
 
-打开[在线演示](https://shanyang242.github.io/flzx/demo/)，可在管理员和普通用户之间切换。演示站使用模拟数据，刷新后还原，不会连接真实节点。
+可用 `VITE_DEMO=true` 从源码构建演示，在管理员和普通用户之间切换。演示使用模拟数据，不连接真实节点。以下是界面参考截图，可能显示改名前的品牌。
 
 每组截图展示同一页面，**左侧为浅色，右侧为深色**。点击图片可查看原图，也可在面板的「设置 → 外观」中切换主题或选择跟随系统。
 
@@ -126,7 +126,7 @@ FLZX 是个人自用的开源端口转发管理工具，基于 [FLYX](https://gi
 
 ## 免责声明
 
-FLZX 仅供技术交流、学习与研究。请遵守适用的法律法规及服务提供商的使用条款，确保对所使用的服务器、网络和目标服务拥有合法授权。请勿用于未经授权的访问、网络攻击、窃取数据或其他违法活动。
+NATR 仅供技术交流、学习与研究。请遵守适用的法律法规及服务提供商的使用条款，确保对所使用的服务器、网络和目标服务拥有合法授权。请勿用于未经授权的访问、网络攻击、窃取数据或其他违法活动。
 
 请妥善管理访问权限、保护账号与密钥，并定期备份数据。使用者自行承担因配置、部署和使用本软件产生的风险及法律责任。
 

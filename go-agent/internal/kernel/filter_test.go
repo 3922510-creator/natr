@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"flzx-agent/internal/tcpfilter"
+	"natr-agent/internal/tcpfilter"
 )
 
 func filterRequest(port int) ApplyRequest {
@@ -57,7 +57,7 @@ func TestFilterTemplateAndPolicy(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw, err := os.ReadFile(filepath.Join(dir, "config.toml"))
-	if err != nil || bytes.Contains(raw, []byte("{FLZX_TCP}")) || len(configs) != 2 || configs[0].Upstream == configs[1].Upstream || !configs[1].RealmIPHash {
+	if err != nil || bytes.Contains(raw, []byte("{NATR_TCP}")) || len(configs) != 2 || configs[0].Upstream == configs[1].Upstream || !configs[1].RealmIPHash {
 		t.Fatalf("render %q %+v %v", raw, configs, err)
 	}
 	for _, c := range configs {
@@ -71,9 +71,9 @@ func TestFilterTemplateAndPolicy(t *testing.T) {
 // Optional integration test with the pinned official binary. Only binds
 // loopback sockets. The metering stub keeps the host's firewall untouched.
 func TestFilterRealmLifecycle(t *testing.T) {
-	bin := os.Getenv("FLZX_TEST_REALM")
+	bin := os.Getenv("NATR_TEST_REALM")
 	if runtime.GOOS != "linux" || bin == "" {
-		t.Skip("set FLZX_TEST_REALM to the pinned Linux binary")
+		t.Skip("set NATR_TEST_REALM to the pinned Linux binary")
 	}
 	stubNft(t)
 	m := NewManager(t.TempDir())
@@ -102,7 +102,7 @@ func TestFilterRealmLifecycle(t *testing.T) {
 	entry.Close()
 	check := func(blocked bool) {
 		t.Helper()
-		for _, input := range []string{"GET / HTTP/1.1\r\n\r\n", "FLZX"} {
+		for _, input := range []string{"GET / HTTP/1.1\r\n\r\n", "NATR"} {
 			c, err := net.DialTimeout("tcp", addr, time.Second)
 			if err != nil {
 				t.Fatal(err)
@@ -124,7 +124,7 @@ func TestFilterRealmLifecycle(t *testing.T) {
 	filter := filterRequest(port)
 	filter.Files[0].Content = strings.Replace(filter.Files[0].Content, "127.0.0.1:1234", echo.Addr().String(), 1)
 	direct := validTrustedRealmApplyRequest()
-	direct.Files[0].Content = strings.Replace(filter.Files[0].Content, "127.0.0.1:{FLZX_TCP}", addr, 1)
+	direct.Files[0].Content = strings.Replace(filter.Files[0].Content, "127.0.0.1:{NATR_TCP}", addr, 1)
 	direct.Ports = filter.Ports
 	direct.Hash = "direct"
 	filter.Hash = "filtered"

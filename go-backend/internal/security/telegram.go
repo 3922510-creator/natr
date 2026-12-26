@@ -2,7 +2,7 @@ package security
 
 import "errors"
 
-const telegramPurpose = "FLZX/Telegram/bot-token/v1"
+const telegramPurpose = "NATR/Telegram/bot-token/v1"
 
 func SealTelegramToken(master, token string) ([]byte, error) {
 	if master == "" || token == "" {

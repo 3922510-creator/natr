@@ -8,7 +8,7 @@ import (
 // githubRepo is where releases (node installer, agent binaries) are fetched
 // from. Release builds set it to the repository that built them via
 // -ldflags "-X go-backend/internal/http/handler.githubRepo=owner/repo".
-var githubRepo = "shanyang242/flzx"
+var githubRepo = "3922510-creator/natr"
 
 // The backend pins an Agent release tag and the trusted digest of its installer.
 // The Agent and backend can be published on different schedules.

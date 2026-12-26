@@ -89,7 +89,7 @@ func TestCaptchaLoginContract(t *testing.T) {
 			req := httptest.NewRequest(http.MethodPost, "/api/v1/user/login", body)
 			authtest.Browser(req, "")
 			req.Header.Set("Content-Type", "application/json")
-			req.Header.Set("X-FLZX-API-Client", client)
+			req.Header.Set("X-NATR-API-Client", client)
 			resp := httptest.NewRecorder()
 
 			router.ServeHTTP(resp, req)
@@ -103,7 +103,7 @@ func TestPublicConfigGetAndAuthConfigContract(t *testing.T) {
 	router, r := setupContractRouter(t, "contract-jwt-secret")
 
 	for name, value := range map[string]string{
-		"app_name":              "FLZX Public",
+		"app_name":              "NATR Public",
 		"app_logo":              "logo",
 		"app_favicon":           "favicon",
 		"app_bg_image":          "bg",
@@ -226,7 +226,7 @@ func TestMultiUserAndLimitRoutesRemoved(t *testing.T) {
 		"/api/v1/monitor/tunnels/1/metrics", "/api/v1/monitor/tunnels/1/quality",
 		"/api/v1/monitor/services", "/api/v1/monitor/services/latest-results",
 		"/api/v1/monitor/services/limits", "/api/v1/monitor/services/1/results",
-		"/api/v1/system/storage", "/api/v1/open_api/gh/shanyang242/flzx/releases/latest",
+		"/api/v1/system/storage", "/api/v1/open_api/gh/3922510-creator/natr/releases/latest",
 		"/api/v1/open_api/sub_store", "/error",
 	} {
 		req := httptest.NewRequest(http.MethodGet, path, nil)

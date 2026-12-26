@@ -265,7 +265,7 @@ func (h *Handler) manageFactor(w http.ResponseWriter, r *http.Request) {
 		outcome = loginSucceeded
 		response.WriteJSON(w, response.OK(map[string]bool{"enabled": false}))
 	case "begin":
-		key, err := totp.Generate(totp.GenerateOpts{Issuer: "FLZX", AccountName: user.User, SecretSize: 20})
+		key, err := totp.Generate(totp.GenerateOpts{Issuer: "NATR", AccountName: user.User, SecretSize: 20})
 		if err != nil {
 			response.WriteJSON(w, response.ErrDefault("无法生成绑定请求"))
 			return

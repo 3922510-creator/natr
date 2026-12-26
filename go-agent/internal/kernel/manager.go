@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"flzx-agent/internal/identity"
+	"natr-agent/internal/identity"
 )
 
 type instance struct {
@@ -51,10 +51,10 @@ var (
 	defaultManager     *Manager
 )
 
-// Default uses FLZX_KERNEL_DIR, or the kernels directory alongside the agent.
+// Default uses NATR_KERNEL_DIR, or the kernels directory alongside the agent.
 func Default() *Manager {
 	defaultManagerOnce.Do(func() {
-		dir := strings.TrimSpace(os.Getenv("FLZX_KERNEL_DIR"))
+		dir := strings.TrimSpace(os.Getenv("NATR_KERNEL_DIR"))
 		if dir == "" {
 			dir = filepath.Join(identity.DataDir(), "kernels")
 		}
@@ -175,7 +175,7 @@ func (m *Manager) recordNftErr(err error, snapshotCounters bool) {
 	}
 	if logIt {
 		for _, inst := range m.instances {
-			inst.logs.add("[flzx] nftables 规则同步失败: " + err.Error())
+			inst.logs.add("[natr] nftables 规则同步失败: " + err.Error())
 		}
 	}
 	m.mu.Unlock()
@@ -242,12 +242,12 @@ func (m *Manager) ensureBinary(inst *instance, label string, d *Download, dir st
 		if bad == nil {
 			return path, nil
 		}
-		inst.logs.add(fmt.Sprintf("[flzx] 已安装的 %s 无法在本机运行（%v），重新安装", label, bad))
+		inst.logs.add(fmt.Sprintf("[natr] 已安装的 %s 无法在本机运行（%v），重新安装", label, bad))
 		if err := os.RemoveAll(dir); err != nil {
 			return "", fmt.Errorf("删除无法运行的 %s 失败: %v", label, err)
 		}
 	}
-	inst.logs.add(fmt.Sprintf("[flzx] 安装 %s", label))
+	inst.logs.add(fmt.Sprintf("[natr] 安装 %s", label))
 	if err := install(d, dir); err != nil {
 		return "", fmt.Errorf("安装 %s 失败: %v", label, err)
 	}
@@ -255,7 +255,7 @@ func (m *Manager) ensureBinary(inst *instance, label string, d *Download, dir st
 		_ = os.RemoveAll(dir)
 		return "", fmt.Errorf("安装的 %s 无法在本机运行: %v", label, bad)
 	}
-	inst.logs.add(fmt.Sprintf("[flzx] %s 安装完成", label))
+	inst.logs.add(fmt.Sprintf("[natr] %s 安装完成", label))
 	return path, nil
 }
 
@@ -544,7 +544,7 @@ func (m *Manager) setErr(inst *instance, err error) {
 	m.mu.Lock()
 	inst.err = err.Error()
 	m.mu.Unlock()
-	inst.logs.add("[flzx] " + err.Error())
+	inst.logs.add("[natr] " + err.Error())
 }
 
 func (m *Manager) startProcess(inst *instance) error {

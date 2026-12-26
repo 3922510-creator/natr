@@ -33,11 +33,11 @@ func TestAgentUninstallScriptRemovesServiceAndDirectory(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("shell script")
 	}
-	root, dir, binary := fakeInstall(t, "flzx-agent")
+	root, dir, binary := fakeInstall(t, "natr-agent")
 	if err := os.MkdirAll(uninstallSystemdDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	unit := filepath.Join(uninstallSystemdDir, "flzx-agent.service")
+	unit := filepath.Join(uninstallSystemdDir, "natr-agent.service")
 	if err := os.WriteFile(unit, []byte("[Unit]\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestAgentUninstallScriptRemovesServiceAndDirectory(t *testing.T) {
 		t.Fatalf("script: %v\n%s", err, out)
 	}
 	calls, _ := os.ReadFile(log)
-	for _, want := range []string{"systemctl stop flzx-agent", "systemctl disable flzx-agent", "systemctl daemon-reload"} {
+	for _, want := range []string{"systemctl stop natr-agent", "systemctl disable natr-agent", "systemctl daemon-reload"} {
 		if !strings.Contains(string(calls), want) {
 			t.Errorf("missing %q in:\n%s", want, calls)
 		}
@@ -74,11 +74,11 @@ func TestAgentUninstallScriptRemovesServiceAndDirectory(t *testing.T) {
 
 func TestAgentUninstallScriptRejectsForeignDirectories(t *testing.T) {
 	for _, tc := range []struct{ binary, dir string }{
-		{"/usr/local/bin/flzx-agent", "/usr/local/bin"},
-		{"/etc/flzx-agent/flzx-agent", "/etc"},
-		{"/etc/flzx-agent/flzx-agent", "/"},
+		{"/usr/local/bin/natr-agent", "/usr/local/bin"},
+		{"/etc/natr-agent/natr-agent", "/etc"},
+		{"/etc/natr-agent/natr-agent", "/"},
 		{"/tmp/x/other-binary", "/tmp/x"},
-		{"/etc/flzx-agent/flzx-agent", "relative/flzx-agent"},
+		{"/etc/natr-agent/natr-agent", "relative/natr-agent"},
 	} {
 		if _, err := buildAgentUninstallScript(tc.binary, tc.dir); err == nil {
 			t.Errorf("%s in %s accepted", tc.binary, tc.dir)
@@ -87,7 +87,7 @@ func TestAgentUninstallScriptRejectsForeignDirectories(t *testing.T) {
 }
 
 func TestContainerUninstallKeepsOnlyMarkerAndBinary(t *testing.T) {
-	_, dir, binary := fakeInstall(t, "flzx-agent")
+	_, dir, binary := fakeInstall(t, "natr-agent")
 	oldKernels, oldExit := uninstallKernels, uninstallExit
 	oldDir, oldBin, oldContainer, oldStart := uninstallDataDir, uninstallBinaryPath, uninstallInContainer, uninstallStartScript
 	t.Cleanup(func() {
@@ -118,7 +118,7 @@ func TestContainerUninstallKeepsOnlyMarkerAndBinary(t *testing.T) {
 	for _, e := range entries {
 		left = append(left, e.Name())
 	}
-	if strings.Join(left, ",") != ".image_version,.uninstalled,flzx-agent" {
+	if strings.Join(left, ",") != ".image_version,.uninstalled,natr-agent" {
 		t.Fatalf("left in data dir: %v", left)
 	}
 	if !AgentUninstalled() {
@@ -127,7 +127,7 @@ func TestContainerUninstallKeepsOnlyMarkerAndBinary(t *testing.T) {
 }
 
 func TestNativeUninstallStartsScriptAfterCleanup(t *testing.T) {
-	_, dir, binary := fakeInstall(t, "flzx-agent")
+	_, dir, binary := fakeInstall(t, "natr-agent")
 	oldKernels, oldExit := uninstallKernels, uninstallExit
 	oldDir, oldBin, oldContainer, oldStart := uninstallDataDir, uninstallBinaryPath, uninstallInContainer, uninstallStartScript
 	t.Cleanup(func() {

@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-const nftTable = "flzx_kernel"
+const nftTable = "natr_kernel"
 
 // nftRunner executes `nft` with a script on stdin (or arguments). It is a
 // variable so tests can capture scripts without root.
@@ -159,7 +159,7 @@ func nftScriptWithPreserved(rules []counterRule, preserved map[string]nftCounter
 	if marker != "" {
 		// Unhooked and empty. It identifies this atomic replacement even
 		// when only a port changed and every counter name stayed the same.
-		fmt.Fprintf(&b, "\tchain flzx_tx_%s {}\n", marker)
+		fmt.Fprintf(&b, "\tchain natr_tx_%s {}\n", marker)
 	}
 	for _, r := range rules {
 		for _, dir := range []string{"in", "out"} {
@@ -648,7 +648,7 @@ func parseCounterFields(table, counter, trimmed string, fields []string) (nftCou
 
 // parseCounterListing reads `nft list counters` text:
 //
-//	table inet flzx_kernel {
+//	table inet natr_kernel {
 //		counter in_7_tcp {
 //			packets 3 bytes 1200
 //		}

@@ -1,6 +1,6 @@
 # vite-frontend
 
-React dashboard for FLZX. rolldown-vite + TypeScript + Tailwind v4 + shadcn/radix.
+React dashboard for NATR. rolldown-vite + TypeScript + Tailwind v4 + shadcn/radix.
 
 ## Structure
 

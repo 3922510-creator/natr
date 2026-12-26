@@ -15,7 +15,7 @@ const changes =
   typeof BroadcastChannel === "undefined" ||
   import.meta.env.VITE_DEMO === "true"
     ? null
-    : new BroadcastChannel("flzx-session");
+    : new BroadcastChannel("natr-session");
 
 if (changes) changes.onmessage = () => window.location.reload();
 

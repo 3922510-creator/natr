@@ -2,7 +2,7 @@ import * as React from "react";
 
 import { IconSvgProps } from "@/types";
 
-/** The space between the two paths forms the Z in FLZX. See public/favicon.svg. */
+/** The space between the two paths forms the Z in NATR. See public/favicon.svg. */
 export const Logo: React.FC<IconSvgProps> = ({
   size = 36,
   height,

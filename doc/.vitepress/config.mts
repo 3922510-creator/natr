@@ -2,20 +2,20 @@ import { defineConfig } from "vitepress";
 
 export default defineConfig({
   lang: "zh-CN",
-  title: "FLZX",
+  title: "NATR",
   description: "轻量多用户流量转发面板",
-  base: "/flzx/",
+  base: "/natr/",
   cleanUrls: true,
   lastUpdated: true,
-  head: [["link", { rel: "icon", type: "image/png", href: "/flzx/logo.png" }]],
+  head: [["link", { rel: "icon", type: "image/png", href: "/natr/logo.png" }]],
   themeConfig: {
     logo: "/logo.png",
     nav: [
       { text: "指南", link: "/guide/getting-started" },
-      { text: "在线演示", link: "https://shanyang242.github.io/flzx/demo/" },
+      { text: "在线演示", link: "https://3922510-creator.github.io/natr/demo/" },
       { text: "登录与接口权限", link: "/ai-skill" },
       { text: "更新日志", link: "/changelog" },
-      { text: "下载", link: "https://github.com/shanyang242/flzx/releases" },
+      { text: "下载", link: "https://github.com/3922510-creator/natr/releases" },
     ],
     sidebar: [
       {
@@ -46,7 +46,7 @@ export default defineConfig({
         ],
       },
     ],
-    socialLinks: [{ icon: "github", link: "https://github.com/shanyang242/flzx" }],
+    socialLinks: [{ icon: "github", link: "https://github.com/3922510-creator/natr" }],
     search: { provider: "local" },
     outline: { level: [2, 3], label: "本页目录" },
     docFooter: { prev: "上一页", next: "下一页" },

@@ -8,7 +8,7 @@ RUN corepack enable pnpm && pnpm install --frozen-lockfile
 
 COPY . .
 ARG VITE_API_BASE
-ARG FLZX_TRUSTED_PANEL_ORIGINS
+ARG NATR_TRUSTED_PANEL_ORIGINS
 RUN node scripts/nginx-csp.mjs nginx.production.conf && pnpm run build
 
 # 生产阶段

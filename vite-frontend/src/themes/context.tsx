@@ -19,7 +19,7 @@ interface ThemeContextValue {
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
-const MODE_KEY = "flzx:theme";
+const MODE_KEY = "natr:theme";
 const darkMode = window.matchMedia("(prefers-color-scheme: dark)");
 
 function readMode(): ThemeMode {

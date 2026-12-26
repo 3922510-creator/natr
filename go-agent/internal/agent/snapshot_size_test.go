@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"flzx-agent/internal/kernel"
+	"natr-agent/internal/kernel"
 )
 
 func TestOversizeReceiptPreservesRequestID(t *testing.T) {

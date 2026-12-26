@@ -166,6 +166,7 @@ jspm_packages/
 # 构建输出
 dist/
 build/
+/natr-panel-bundle/
 
 # ==========================================
 # Go
@@ -178,9 +179,9 @@ build/
 *.so
 *.dylib
 go-backend/paneld
-go-agent/flzx-agent
+go-agent/natr-agent
 # Release binaries copied in to build the node agent image
-go-agent/docker/flzx-agent-*
+go-agent/docker/natr-agent-*
 
 # Go 测试二进制文件
 *.test
@@ -272,9 +273,9 @@ device.id
 commit.sh
 .opencode/
 analysis/
-go-backend/flzx.db-shm
+go-backend/natr.db-shm
 .gitignore
-go-backend/flzx.db-wal
+go-backend/natr.db-wal
 go-backend/cmd/paneld/paneld
 
 # VitePress docs

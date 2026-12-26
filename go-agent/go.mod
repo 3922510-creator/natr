@@ -1,4 +1,4 @@
-module flzx-agent
+module natr-agent
 
 go 1.26.0
 
