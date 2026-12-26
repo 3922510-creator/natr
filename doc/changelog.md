@@ -1,6 +1,18 @@
 # 更新日志
 
-这里记录 FLZX 的发布版本。完整发布文件见 [GitHub Releases](https://github.com/shanyang242/flzx/releases)。
+NATR 的发布文件见 [GitHub Releases](https://github.com/3922510-creator/natr/releases)。
+
+## 0.1.0
+
+2026-12-26
+
+**升级** 首个 NATR 独立版本，面向新装。NATR 使用独立的配置、服务与节点运行标识，不要直接覆盖 FLZX 面板或节点，现役实例不会自动迁移。
+
+- 组合隧道支持多入口共用一个中转，每条规则独立分配中转端口，流量只在中转节点计量。
+- 面板自定义下拉框，隐藏滚动条但保留滚动；手机端新增明暗切换，登录页优化自动填充样式。
+- 提供 Linux AMD64、ARM64 面板和 Agent 安装包，内含 SHA-256 校验。私有仓库的 Agent 包可下载后在目标机本地安装，不需给节点 GitHub Token；Realm 仍固定版本并校验。
+
+以下为 [FLZX 上游历史记录](https://github.com/shanyang242/flzx/releases)，并非 NATR 已发布的版本。
 
 ## 1.0.5
 
@@ -200,7 +212,3 @@
 2026-12-04
 
 test版本
-
-## NATR 独立维护基线（未发版）
-
-从此基线开始，面板、Agent、安装包、镜像和版本从 NATR 仓库独立构建。上面的旧版本记录属于 FLZX 上游历史，不代表 NATR 已发布相应版本。现有站点及节点不会自动迁移。

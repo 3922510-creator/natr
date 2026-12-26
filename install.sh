@@ -204,6 +204,21 @@ ensure_download_url_initialized() {
   ensure_alpine_runtime_dependencies || return 1
   local arch version direct_url
   arch=$(get_architecture) || return 1
+  LOCAL_AGENT_BINARY=""
+  if [[ -n ${NATR_AGENT_LOCAL_BUNDLE:-} ]]; then
+    local digest
+    case "$arch" in
+      amd64) digest=$PINNED_SHA256_AMD64 ;;
+      arm64) digest=$PINNED_SHA256_ARM64 ;;
+    esac
+    if [[ -z "$PINNED_VERSION" || ! "$digest" =~ ^[0-9a-f]{64}$ ]]; then
+      echo '本地安装必须使用内嵌二进制摘要的正式打包脚本。' >&2
+      return 1
+    fi
+    LOCAL_AGENT_BINARY="${NATR_AGENT_LOCAL_BUNDLE%/}/natr-agent-$arch"
+    [[ -f "$LOCAL_AGENT_BINARY" && ! -L "$LOCAL_AGENT_BINARY" ]] || { echo '找不到对应架构的本地 Agent 包。' >&2; return 1; }
+    return 0
+  fi
   version="${PINNED_VERSION:-${NATR_AGENT_VERSION:-${NATR_VERSION:-${VERSION:-}}}}"
   if [[ -n "$PINNED_ARTIFACT_DIR" ]]; then
     [[ -n "$PINNED_VERSION" && "$PINNED_ARTIFACT_DIR" == https://* ]] || return 1
@@ -512,10 +527,18 @@ validate_server_addr() {
   fi
 }
 
+transfer_agent_binary() {
+  if [[ -n ${LOCAL_AGENT_BINARY:-} ]]; then
+    cp -- "$LOCAL_AGENT_BINARY" "$1"
+  else
+    curl_https -fsSL "$DOWNLOAD_URL" -o "$1"
+  fi
+}
+
 stage_agent_binary() {
   local binary="$1" config="$2"
   rm -f "$binary"
-  if ! curl_https -fsSL "$DOWNLOAD_URL" -o "$binary" || [[ ! -s "$binary" ]] ||
+  if ! transfer_agent_binary "$binary" || [[ ! -s "$binary" ]] ||
      ! verify_agent_binary "$binary" || ! chmod +x "$binary"; then
     rm -f "$binary"
     echo "❌ 下载或校验失败，当前服务未改动。" >&2
