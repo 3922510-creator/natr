@@ -249,9 +249,8 @@ export function ModalContent({
         }
       }}
       onOpenAutoFocus={(event) => {
-        // Focusing the first field on open pops the native picker for a
-        // select and the keyboard for an input on phones. Focus the dialog
-        // itself instead; fields with autoFocus still take it.
+        // Avoid opening the software keyboard when the dialog appears.
+        // Fields with autoFocus can still take focus.
         event.preventDefault();
         const dialog = event.target as HTMLElement;
         const active = document.activeElement;

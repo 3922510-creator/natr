@@ -6,6 +6,7 @@ import {
   type LoginStatsReport,
 } from "@/api";
 import { Button } from "@/shadcn-bridge/heroui/button";
+import { Select, SelectItem } from "@/shadcn-bridge/heroui/select";
 import { ConfigCard } from "@/pages/config/section";
 
 const outcomes = [
@@ -28,6 +29,7 @@ export function LoginStatsCard() {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [period, setPeriod] = useState("24");
+  const [result, setResult] = useState("");
 
   useEffect(() => {
     let current = true;
@@ -66,7 +68,7 @@ export function LoginStatsCard() {
 
           setQuery({
             ip: String(form.get("ip")).trim(),
-            result: String(form.get("result")),
+            result,
             from,
             to,
           });
@@ -81,19 +83,19 @@ export function LoginStatsCard() {
             type="text"
           />
         </label>
-        <label className="min-w-0 flex-[1_1_8rem] space-y-1 text-xs">
-          时间范围
-          <select
+        <div className="min-w-0 flex-[1_1_8rem]">
+          <Select
             className={field}
-            value={period}
-            onChange={(e) => setPeriod(e.target.value)}
+            label="时间范围"
+            selectedKeys={[period]}
+            onSelectionChange={(keys) => setPeriod(String(Array.from(keys)[0] ?? "24"))}
           >
-            <option value="24">最近 24 小时</option>
-            <option value="168">最近 7 天</option>
-            <option value="720">最近 30 天</option>
-            <option value="custom">自定义时间</option>
-          </select>
-        </label>
+            <SelectItem key="24">最近 24 小时</SelectItem>
+            <SelectItem key="168">最近 7 天</SelectItem>
+            <SelectItem key="720">最近 30 天</SelectItem>
+            <SelectItem key="custom">自定义时间</SelectItem>
+          </Select>
+        </div>
         {period === "custom" && (
           <>
             <label className="min-w-0 flex-[1_1_12rem] space-y-1 text-xs">
@@ -116,16 +118,16 @@ export function LoginStatsCard() {
             </label>
           </>
         )}
-        <label className="min-w-0 flex-[1_1_8rem] space-y-1 text-xs">
-          登录结果
-          <select className={field} name="result">
-            {outcomes.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="min-w-0 flex-[1_1_8rem]">
+          <Select
+            className={field}
+            label="登录结果"
+            selectedKeys={[result]}
+            onSelectionChange={(keys) => setResult(String(Array.from(keys)[0] ?? ""))}
+          >
+            {outcomes.map(([value, label]) => <SelectItem key={value}>{label}</SelectItem>)}
+          </Select>
+        </div>
         <Button color="primary" isLoading={pending} size="sm" type="submit">
           查询
         </Button>

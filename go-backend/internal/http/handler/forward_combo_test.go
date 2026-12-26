@@ -197,6 +197,90 @@ func TestComboForwardRenderAndAdvertise(t *testing.T) {
 	}
 }
 
+func TestComboForwardDualEntry(t *testing.T) {
+	r, err := repo.Open(t.TempDir() + "/panel.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	h := New(r, "test")
+	a := seedRelayTargetNode(t, r, "entry-a", "198.51.100.7")
+	b := seedRelayTargetNode(t, r, "entry-b", "198.51.100.9")
+	relay := seedRelayTargetNode(t, r, "relay", "198.51.100.8")
+	if err := r.DB().Model(&model.Node{}).Where("id IN ?", []int64{a, b, relay}).Update("status", 1).Error; err != nil {
+		t.Fatal(err)
+	}
+	create := func(second int64) int {
+		t.Helper()
+		body := fmt.Sprintf(`{"name":"dual-entry","type":1,"inNodeId":[{"nodeId":%d,"chainType":1},{"nodeId":%d,"chainType":1}],"relayNodeId":%d}`, a, second, relay)
+		w := httptest.NewRecorder()
+		h.tunnelCreate(w, withAdminClaims(httptest.NewRequest("POST", "/api/v1/tunnel/create", strings.NewReader(body))))
+		var out struct{ Code int }
+		if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		return out.Code
+	}
+	if create(relay) == 0 || create(b) != 0 {
+		t.Fatal("tunnel create must accept two distinct entries and reject using the relay as an entry")
+	}
+	var tunnel model.Tunnel
+	if err := r.DB().Where("name = ?", "dual-entry").First(&tunnel).Error; err != nil {
+		t.Fatal(err)
+	}
+	entries, err := h.tunnelEntryNodeIDs(tunnel.ID)
+	if err != nil || len(entries) != 2 || !validComboNodes(entries, relay) {
+		t.Fatalf("entries = %v, err = %v", entries, err)
+	}
+	hops, err := h.planForwardCombo(entries, relay, 20000, "")
+	if err != nil || len(hops) != 3 || hops[0].NextHop == "" || hops[0].NextHop != hops[1].NextHop || !hops[2].Relay {
+		t.Fatalf("shared relay port plan = %+v, err = %v", hops, err)
+	}
+	if got := forwardDeployNodeIDs(hops); len(got) != 3 || got[0] != relay || got[1] != entries[0] || got[2] != entries[1] {
+		t.Fatalf("deploy order = %v", got)
+	}
+	id, err := r.CreateForwardTx(1, "admin", "dual", tunnel.ID, "1.1.1.1:443", "round", time.Now().UnixMilli(), 0, nil, 0, "", 0, 0, 0, hops...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, hop := range hops {
+		meters, target := 0, hop.NextHop
+		if hop.Relay {
+			meters, target = 1, "1.1.1.1:443"
+		}
+		endpoints, ports, err := h.realmNodeEndpoints(hop.NodeID, realmRenderOptions{requiredForwardID: id})
+		if err != nil || len(endpoints) != 1 || len(endpoints[0].Remotes) != 1 || endpoints[0].Remotes[0] != target || len(ports) != meters {
+			t.Fatalf("hop %d endpoints=%+v meters=%+v err=%v", i, endpoints, ports, err)
+		}
+	}
+	f, err := h.getForwardRecord(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, work, err := h.prepareForwardDiagnosis(f)
+	if err != nil || len(work) != 3 || work[0].targetPort != hops[2].Port || work[1].targetPort != hops[2].Port || work[2].fromNodeID != relay {
+		t.Fatalf("forward diagnosis = %+v, err = %v", work, err)
+	}
+	_, _, work, err = h.prepareTunnelDiagnosis(tunnel.ID, 1, 0)
+	if err != nil || len(work) != 3 || work[0].fromNodeID != entries[0] || work[1].fromNodeID != entries[1] || work[2].fromNodeID != relay {
+		t.Fatalf("tunnel diagnosis = %+v, err = %v", work, err)
+	}
+	items := h.buildDiagnosisStreamStartItems(work)
+	if items[0]["description"] != "入口 1 → IX" || items[1]["description"] != "入口 2 → IX" {
+		t.Fatalf("diagnosis labels = %+v", items)
+	}
+	if err := r.DB().Model(&model.Forward{}).Where("id = ?", id).Update("status", 0).Error; err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	body := fmt.Sprintf(`{"id":%d,"remoteAddr":"8.8.8.8:443"}`, id)
+	h.forwardUpdate(w, withAdminClaims(httptest.NewRequest("POST", "/api/v1/forward/update", strings.NewReader(body))))
+	f, err = h.getForwardRecord(id)
+	if err != nil || f.RemoteAddr != "8.8.8.8:443" {
+		t.Fatalf("landing update: %s, err=%v", w.Body.String(), err)
+	}
+}
+
 func TestComboForwardTwoTenantSyntheticAccounting(t *testing.T) {
 	r, err := repo.Open(t.TempDir() + "/panel.db")
 	if err != nil {

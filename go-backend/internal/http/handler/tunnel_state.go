@@ -55,8 +55,8 @@ func (h *Handler) prepareTunnelCreateState(tx *gorm.DB, req map[string]interface
 		return nil, errors.New("无效的第二跳节点")
 	}
 	if state.RelayNodeID > 0 {
-		if len(nodeIDs) != 1 || nodeIDs[0] == state.RelayNodeID {
-			return nil, errors.New("组合隧道需要一个入口和一个不同的第二跳节点")
+		if !validComboNodes(nodeIDs, state.RelayNodeID) {
+			return nil, errors.New("组合隧道需要至少一个入口，第二跳节点不能兼作入口")
 		}
 		nodeIDs = append(nodeIDs, state.RelayNodeID)
 	}

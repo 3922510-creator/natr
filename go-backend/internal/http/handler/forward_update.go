@@ -607,20 +607,12 @@ func (h *Handler) updateComboLanding(w http.ResponseWriter, req map[string]inter
 		response.WriteJSON(w, response.OKEmpty())
 		return
 	}
-	var relay int64
-	for _, p := range ports {
-		if p.Relay {
-			if relay != 0 {
-				relay = 0
-				break
-			}
-			relay = p.NodeID
-		}
-	}
-	if len(ports) != 2 || relay <= 0 {
+	_, relayPort, _, ok := comboPortPlan(ports)
+	if !ok {
 		response.WriteJSON(w, response.ErrDefault("组合转发端口映射不完整"))
 		return
 	}
+	relay := relayPort.NodeID
 	now := time.Now().UnixMilli()
 	if err := h.repo.ReplaceForwardLanding(old.ID, old.RemoteAddr, remote, now); err != nil {
 		writeForwardError(w, "forward.combo.save", err)

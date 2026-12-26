@@ -321,28 +321,33 @@ func (h *Handler) prepareTunnelDiagnosis(tunnelID, actorID int64, actorRole int)
 		if err != nil {
 			return "", "", nil, err
 		}
-		if len(entries) != 1 || entries[0] == relayID {
+		if !validComboNodes(entries, relayID) {
 			return "", "", nil, newDiagnosisClientError("组合隧道的节点配置不完整")
 		}
 		var ownerID int64
 		if actorRole != 0 {
 			ownerID = actorID
 		}
-		endpoints, err := h.repo.ListComboDiagnosisEndpoints(tunnelID, entries[0], relayID, ownerID)
-		if err != nil {
-			return "", "", nil, err
-		}
-		for _, endpoint := range endpoints {
-			host, port, err := parseTargetAddress(endpoint.NextHop)
-			if err != nil || net.ParseIP(host) == nil || port != endpoint.Port {
-				continue
+		items := make([]diagnosisWorkItem, 0, len(entries)+1)
+		for i, entry := range entries {
+			endpoints, err := h.repo.ListComboDiagnosisEndpoints(tunnelID, entry, relayID, ownerID)
+			if err != nil {
+				return "", "", nil, err
 			}
-			return tunnelName, "组合隧道", []diagnosisWorkItem{
-				{fromNodeID: entries[0], targetIP: host, targetPort: port, metadata: map[string]interface{}{"hopKind": "internal"}},
-				{fromNodeID: relayID, targetIP: comboCFDiagnosisHost, targetPort: comboCFDiagnosisPort, metadata: map[string]interface{}{"hopKind": "cf"}},
-			}, nil
+			for _, endpoint := range endpoints {
+				host, port, err := parseTargetAddress(endpoint.NextHop)
+				if err != nil || net.ParseIP(host) == nil || port != endpoint.Port {
+					continue
+				}
+				items = append(items, comboEntryDiagnosisItem(entry, host, port, i, len(entries)))
+				break
+			}
 		}
-		return "", "", nil, newDiagnosisClientError("没有可用的 IX TCP 转发端口，请先启用一条组合转发")
+		if len(items) != len(entries) {
+			return "", "", nil, newDiagnosisClientError("没有可用的 IX TCP 转发端口，请先启用一条组合转发")
+		}
+		items = append(items, diagnosisWorkItem{fromNodeID: relayID, targetIP: comboCFDiagnosisHost, targetPort: comboCFDiagnosisPort, metadata: map[string]interface{}{"hopKind": "cf"}})
+		return tunnelName, "组合隧道", items, nil
 	}
 
 	chainRows, err := h.listChainNodesForTunnel(tunnelID)
@@ -371,24 +376,24 @@ func (h *Handler) prepareTunnelDiagnosis(tunnelID, actorID int64, actorRole int)
 	return tunnelName, "端口转发", workItems, nil
 }
 
+func comboEntryDiagnosisItem(entry int64, host string, port, index, count int) diagnosisWorkItem {
+	metadata := map[string]interface{}{"hopKind": "internal"}
+	if count > 1 {
+		metadata["entryNumber"] = index + 1
+	}
+	return diagnosisWorkItem{fromNodeID: entry, targetIP: host, targetPort: port, metadata: metadata}
+}
+
 // Use the installed port plan rather than probing the final address from the entry.
 func comboDiagnosisItems(ports []forwardPortRecord, targets []diagnosisTarget) ([]diagnosisWorkItem, error) {
-	var entry, relay forwardPortRecord
-	for _, p := range ports {
-		if p.Relay {
-			relay = p
-		} else if p.NextHop != "" {
-			entry = p
-		}
-	}
-	host, port, err := parseTargetAddress(entry.NextHop)
-	if len(ports) != 2 || entry.Port <= 0 || relay.Port <= 0 || entry.NodeID <= 0 || relay.NodeID <= 0 || entry.NodeID == relay.NodeID || err != nil || port != relay.Port {
+	entries, relay, host, ok := comboPortPlan(ports)
+	if !ok {
 		return nil, newDiagnosisClientError("组合转发的端口映射不完整")
 	}
-	items := []diagnosisWorkItem{{
-		fromNodeID: entry.NodeID, targetIP: host, targetPort: port,
-		metadata: map[string]interface{}{"hopKind": "internal"},
-	}}
+	items := make([]diagnosisWorkItem, 0, len(entries)+len(targets))
+	for i, entry := range entries {
+		items = append(items, comboEntryDiagnosisItem(entry, host, relay.Port, i, len(entries)))
+	}
 	for _, target := range targets {
 		metadata := map[string]interface{}{"hopKind": "exit"}
 		// The configured landing can be shown, except when it repeats the private IX address.
@@ -607,6 +612,9 @@ func newDiagnosisResultItem(fromNodeID int64, targetIP string, targetPort int, d
 	if isComboDiagnosis(metadata) {
 		// Publish only hop labels and measurements, never internal probe details.
 		item := map[string]interface{}{"description": "前置 → IX", "hopKind": metadata["hopKind"], "averageTime": 0, "packetLoss": 100}
+		if number, ok := metadata["entryNumber"].(int); ok && metadata["hopKind"] == "internal" {
+			item["description"] = fmt.Sprintf("入口 %d → IX", number)
+		}
 		switch metadata["hopKind"] {
 		case "exit":
 			item["description"] = "IX → 落地"

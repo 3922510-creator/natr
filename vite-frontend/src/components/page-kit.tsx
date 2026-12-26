@@ -1,7 +1,9 @@
 import type * as React from "react";
 
 import { useRef } from "react";
-import { ChevronDown, MoreHorizontal, Plus, Search, X } from "lucide-react";
+import { MoreHorizontal, Plus, Search, X } from "lucide-react";
+
+import { Select, SelectItem } from "@/shadcn-bridge/heroui/select";
 
 import { AnimatedPage } from "@/components/animated-page";
 import { SegmentIndicator } from "@/components/segment-indicator";
@@ -562,7 +564,7 @@ export function ViewModeSwitch<T extends string>({
   );
 }
 
-/** Native compact select styled to match PageToolbar controls. */
+/** Compact custom select styled to match PageToolbar controls. */
 export function ToolbarSelect({
   value,
   options,
@@ -577,20 +579,15 @@ export function ToolbarSelect({
   className?: string;
 }) {
   return (
-    <div className={`relative shrink-0 ${className}`}>
-      <select
+    <div className={`shrink-0 ${className}`}>
+      <Select
         aria-label={ariaLabel}
-        className="h-9 w-full appearance-none truncate rounded-lg bg-transparent pl-1 pr-5 text-base text-default-600 transition-colors hover:bg-default-100 hover:text-foreground sm:pl-2.5 sm:pr-7 sm:text-sm"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
+        className="h-9 gap-1 border-transparent bg-transparent px-1 text-base text-default-600 hover:bg-default-100 hover:text-foreground sm:px-2.5 sm:text-sm"
+        selectedKeys={[value]}
+        onSelectionChange={(keys) => onChange(String(Array.from(keys)[0] ?? value))}
       >
-        {options.map((opt) => (
-          <option key={opt.value} value={opt.value}>
-            {opt.label}
-          </option>
-        ))}
-      </select>
-      <ChevronDown className="pointer-events-none absolute right-0.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-data sm:right-2" />
+        {options.map((opt) => <SelectItem key={opt.value}>{opt.label}</SelectItem>)}
+      </Select>
     </div>
   );
 }

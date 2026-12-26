@@ -144,11 +144,9 @@ export function TunnelFormModal({
                     disabledKeys={nodes
                       .filter(
                         (node) =>
-                          node.status !== 1 &&
-                          !(
-                            isEdit &&
-                            form.inNodeId.some((ct) => ct.nodeId === node.id)
-                          ),
+                          node.id === form.relayNodeId ||
+                          (node.status !== 1 &&
+                            !(isEdit && form.inNodeId.some((ct) => ct.nodeId === node.id))),
                       )
                       .map((node) => node.id.toString())}
                     errorMessage={errors.inNodeId}
@@ -190,23 +188,21 @@ export function TunnelFormModal({
                   </Select>
                 </div>
 
-                <label className="flex flex-col gap-2 text-sm">
-                  第二跳节点（可选）
-                  <select
-                    className="rounded-md border border-divider bg-background px-3 py-2"
-                    value={form.relayNodeId || ""}
-                    onChange={(event) => {
-                      const relayNodeId = Number(event.target.value) || 0;
-                      setForm((previous) => ({ ...previous, relayNodeId }));
-                    }}
-                  >
-                    <option value="">不使用第二跳</option>
-                    {nodes.filter((node) => node.id === form.relayNodeId ||
-                      (node.status === 1 && !form.inNodeId.some((entry) => entry.nodeId === node.id)))
-                      .map((node) => <option key={node.id} value={node.id}>{node.name}</option>)}
-                  </select>
-                  <span className="text-default-500">组合隧道只能有一个入口。每条转发会自动分配自己的中间端口。</span>
-                </label>
+                <Select
+                  description="组合隧道可选择多个入口。每条转发的所有入口共用一个自动分配的中间端口。"
+                  label="第二跳节点（可选）"
+                  selectedKeys={[String(form.relayNodeId || "")]}
+                  onSelectionChange={(keys) => {
+                    const relayNodeId = Number(Array.from(keys)[0]) || 0;
+
+                    setForm((previous) => ({ ...previous, relayNodeId }));
+                  }}
+                >
+                  <SelectItem key="">不使用第二跳</SelectItem>
+                  {nodes.filter((node) => node.id === form.relayNodeId ||
+                    (node.status === 1 && !form.inNodeId.some((entry) => entry.nodeId === node.id)))
+                    .map((node) => <SelectItem key={node.id}>{node.name}</SelectItem>)}
+                </Select>
 
                 <Accordion className="px-0" variant="light">
                   <AccordionItem

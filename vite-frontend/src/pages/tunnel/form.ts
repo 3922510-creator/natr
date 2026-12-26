@@ -7,6 +7,7 @@ interface TunnelFormInput {
   type?: number;
   flow?: number;
   inNodeId: TunnelChainNode[];
+  relayNodeId?: number;
   trafficRatio: number;
 }
 
@@ -55,6 +56,10 @@ export const validateTunnelForm = (
     if (offlineInNodes.length > 0) {
       errors.inNodeId = "所有入口服务器必须在线";
     }
+  }
+
+  if (form.relayNodeId && form.inNodeId?.some((entry) => entry.nodeId === form.relayNodeId)) {
+    errors.inNodeId = "第二跳节点不能兼作入口";
   }
 
   if (form.flow !== undefined && form.flow !== 1 && form.flow !== 2) {

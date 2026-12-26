@@ -6,10 +6,24 @@ import (
 	"strings"
 )
 
+func validComboNodes(entries []int64, relayID int64) bool {
+	if len(entries) == 0 || relayID <= 0 {
+		return false
+	}
+	seen := make(map[int64]bool, len(entries))
+	for _, entry := range entries {
+		if entry <= 0 || entry == relayID || seen[entry] {
+			return false
+		}
+		seen[entry] = true
+	}
+	return true
+}
+
 // Must run under the same port lock as single-hop allocation.
 func (h *Handler) planForwardCombo(entries []int64, relayID int64, entryPort int, inIP string) ([]forwardPortRecord, error) {
-	if len(entries) != 1 || entries[0] == relayID {
-		return nil, newForwardActionDeniedError("组合转发需要一个入口节点和一个不同的中转节点")
+	if !validComboNodes(entries, relayID) {
+		return nil, newForwardActionDeniedError("组合转发需要至少一个入口节点，中转节点不能兼作入口")
 	}
 	relay, err := h.repo.GetNodeRecord(relayID)
 	if err != nil || relay == nil || relay.Status != 1 {
@@ -26,10 +40,38 @@ func (h *Handler) planForwardCombo(entries []int64, relayID int64, entryPort int
 	if err := h.validateForwardPortOnEntryNodes([]int64{relayID}, relayPort, 0); err != nil {
 		return nil, err
 	}
-	return []forwardPortRecord{
-		{NodeID: entries[0], Port: entryPort, InIP: inIP, NextHop: net.JoinHostPort(ip.String(), strconv.Itoa(relayPort))},
-		{NodeID: relayID, Port: relayPort, Relay: true},
-	}, nil
+	nextHop := net.JoinHostPort(ip.String(), strconv.Itoa(relayPort))
+	ports := make([]forwardPortRecord, 0, len(entries)+1)
+	for _, entry := range entries {
+		ports = append(ports, forwardPortRecord{NodeID: entry, Port: entryPort, InIP: inIP, NextHop: nextHop})
+	}
+	return append(ports, forwardPortRecord{NodeID: relayID, Port: relayPort, Relay: true}), nil
+}
+
+// comboPortPlan checks that all entries feed the same dedicated relay listener.
+func comboPortPlan(ports []forwardPortRecord) ([]int64, forwardPortRecord, string, bool) {
+	var relay forwardPortRecord
+	var entries []int64
+	var nextHop string
+	for _, p := range ports {
+		if p.Port <= 0 || p.NodeID <= 0 {
+			return nil, relay, "", false
+		}
+		if p.Relay {
+			if relay.NodeID != 0 {
+				return nil, relay, "", false
+			}
+			relay = p
+			continue
+		}
+		if p.NextHop == "" || (nextHop != "" && p.NextHop != nextHop) {
+			return nil, relay, "", false
+		}
+		nextHop = p.NextHop
+		entries = append(entries, p.NodeID)
+	}
+	host, port, err := parseTargetAddress(nextHop)
+	return entries, relay, host, err == nil && net.ParseIP(host) != nil && port == relay.Port && validComboNodes(entries, relay.NodeID)
 }
 
 func isComboForward(ports []forwardPortRecord) bool {

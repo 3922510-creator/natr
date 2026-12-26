@@ -232,7 +232,7 @@ export default function IndexPage() {
                       classNames={{
                         inputWrapper:
                           "bg-background border border-input h-10 rounded-lg",
-                        input: "text-sm font-medium",
+                        input: "login-autofill text-sm font-medium",
                       }}
                       errorMessage={errors.username}
                       isDisabled={loading}
@@ -252,7 +252,7 @@ export default function IndexPage() {
                       classNames={{
                         inputWrapper:
                           "bg-background border border-input h-10 rounded-lg",
-                        input: "text-sm font-medium",
+                        input: "login-autofill text-sm font-medium",
                       }}
                       endContent={
                         <button

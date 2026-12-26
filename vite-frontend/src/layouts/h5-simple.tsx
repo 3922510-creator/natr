@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/shadcn-bridge/heroui/button";
 import { BackIcon } from "@/components/icons";
 import { BrandLogo } from "@/components/brand-logo";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { siteConfig } from "@/config/site";
 import { useRouteTransition } from "@/hooks/useRouteTransition";
 import { useScrollTopOnPathChange } from "@/hooks/useScrollTopOnPathChange";
@@ -45,7 +46,7 @@ export default function H5SimpleLayout({
           </h1>
         </div>
 
-        <div className="flex items-center gap-2" />
+        <ThemeToggle />
       </header>
 
       {/* 主内容区域 */}

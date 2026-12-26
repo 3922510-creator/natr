@@ -11,6 +11,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 
 import { BrandLogo } from "@/components/brand-logo";
 import { SegmentIndicator } from "@/components/segment-indicator";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { siteConfig } from "@/config/site";
 import { useRouteTransition } from "@/hooks/useRouteTransition";
 import { useScrollTopOnPathChange } from "@/hooks/useScrollTopOnPathChange";
@@ -89,13 +90,14 @@ export default function H5Layout({ children }: { children: React.ReactNode }) {
   return (
     <div className="h5-shell flex flex-col min-h-screen bg-mesh-gradient">
       {/* 顶部导航栏：与灰色页面同色，像 iOS 的大标题页 */}
-      <header className="h-[calc(2.75rem+var(--safe-area-top))] safe-top flex-shrink-0 flex items-center px-4 relative z-10">
+      <header className="h-[calc(2.75rem+var(--safe-area-top))] safe-top flex-shrink-0 flex items-center justify-between gap-2 px-4 relative z-10">
         <div className="flex min-w-0 items-center gap-2">
           <BrandLogo size={20} />
           <span className="truncate text-sm font-semibold text-foreground">
             {siteConfig.name}
           </span>
         </div>
+        <ThemeToggle />
       </header>
 
       {/* 主内容区域 */}

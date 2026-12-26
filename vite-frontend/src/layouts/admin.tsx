@@ -8,18 +8,16 @@ import {
   Link2,
   LogOut,
   Menu,
-  Moon,
   Server,
   Settings,
-  Sun,
   UserRound,
   Users,
 } from "lucide-react";
 
 import { BrandLogo } from "@/components/brand-logo";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { VersionFooter } from "@/components/version-footer";
 import { useI18n } from "@/i18n";
-import { useThemeContext } from "@/themes/context";
 import { isAdmin } from "@/utils/auth";
 import { safeLogout } from "@/utils/logout";
 import { siteConfig } from "@/config/site";
@@ -47,9 +45,7 @@ export default function AdminLayout({
   const isMobile = useMobileBreakpoint();
   const collapsed = !isMobile && isCollapsed;
   const admin = isAdmin();
-  const { effectiveMode, setMode } = useThemeContext();
   const { t } = useI18n();
-  const isDark = effectiveMode === "dark";
 
   // 菜单项按 线路 / 系统 分组；普通用户看到概览与转发
   const menuItems: MenuItem[] = admin
@@ -345,19 +341,9 @@ export default function AdminLayout({
             <div
               className={`flex items-center ${collapsed ? "w-full flex-col gap-1" : "gap-0.5"}`}
             >
-              <button
-                aria-label={isDark ? t("切换到浅色模式") : t("切换到深色模式")}
-                className={`flex flex-shrink-0 items-center justify-center text-muted-data transition-[color,background-color,scale] duration-150 hover:bg-default-200/60 hover:text-foreground motion-safe:active:scale-95 dark:hover:bg-default-100 ${collapsed ? "h-8 w-full rounded-lg" : "h-7 w-7 rounded-md"}`}
-                title={isDark ? t("切换到浅色模式") : t("切换到深色模式")}
-                type="button"
-                onClick={() => setMode(isDark ? "light" : "dark")}
-              >
-                {isDark ? (
-                  <Sun className="h-4 w-4" strokeWidth={1.75} />
-                ) : (
-                  <Moon className="h-4 w-4" strokeWidth={1.75} />
-                )}
-              </button>
+              {!isMobile && (
+                <ThemeToggle className={collapsed ? "h-8 w-full rounded-lg" : "h-7 w-7 rounded-md"} />
+              )}
               {!isMobile && (
                 <button
                   aria-label={collapsed ? t("展开菜单") : t("收起菜单")}
@@ -393,7 +379,8 @@ export default function AdminLayout({
               <Menu className="h-5 w-5" strokeWidth={1.75} />
             </button>
             <BrandLogo className="h-5 w-5" size={20} />
-            <span className="text-sm font-semibold">{siteConfig.name}</span>
+            <span className="min-w-0 flex-1 truncate text-sm font-semibold">{siteConfig.name}</span>
+            <ThemeToggle />
           </header>
         )}
 
