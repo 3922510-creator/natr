@@ -904,6 +904,20 @@ func (r *Repository) ReplaceForwardPorts(forwardID int64, entries []struct {
 	Port   int
 	InIP   string
 }) error {
+	plan := make([]model.ForwardPortRecord, len(entries))
+	for i, e := range entries {
+		plan[i] = model.ForwardPortRecord{NodeID: e.NodeID, Port: e.Port, InIP: e.InIP}
+	}
+	return r.replaceForwardPortPlan(forwardID, plan, false)
+}
+
+// ReplaceForwardPortPlan is for rule edits and their rollback, which own the
+// complete entry/relay plan. Tunnel-wide entry replacement must use ReplaceForwardPorts.
+func (r *Repository) ReplaceForwardPortPlan(forwardID int64, plan []model.ForwardPortRecord) error {
+	return r.replaceForwardPortPlan(forwardID, plan, true)
+}
+
+func (r *Repository) replaceForwardPortPlan(forwardID int64, entries []model.ForwardPortRecord, allowCombo bool) error {
 	if err := r.ensureReady(); err != nil {
 		return err
 	}
@@ -912,7 +926,7 @@ func (r *Repository) ReplaceForwardPorts(forwardID int64, entries []struct {
 		if err := tx.Model(&model.ForwardPort{}).Where("forward_id = ? AND relay = ?", forwardID, true).Count(&relayCount).Error; err != nil {
 			return err
 		}
-		if relayCount > 0 {
+		if relayCount > 0 && !allowCombo {
 			return errors.New("请先删除组合转发，再修改入口节点")
 		}
 		for _, e := range entries {
@@ -940,6 +954,8 @@ func (r *Repository) ReplaceForwardPorts(forwardID int64, entries []struct {
 				NodeID:    e.NodeID,
 				Port:      e.Port,
 				InIP:      sql.NullString{String: e.InIP, Valid: e.InIP != ""},
+				NextHop:   e.NextHop,
+				Relay:     e.Relay,
 			})
 		}
 		return tx.Create(&rows).Error

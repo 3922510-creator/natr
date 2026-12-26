@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -74,16 +75,16 @@ func TestComboForwardRenderAndAdvertise(t *testing.T) {
 			t.Helper()
 			for key := range item {
 				switch key {
-				case "description", "hopKind", "averageTime", "packetLoss", "success", "diagnosing", "message", "displayTarget", "nodeName":
+				case "description", "hopKind", "averageTime", "packetLoss", "success", "diagnosing", "message", "displayTarget", "displayIngress":
 				default:
 					t.Errorf("private field in diagnosis: %s", key)
 				}
 			}
 			want := "入口 → 中转"
-			var wantTarget, wantName interface{}
+			var wantTarget, wantIngress interface{}
 			switch kind {
 			case "internal":
-				wantName = "entry"
+				wantIngress = "198.51.100.7:20000"
 			case "exit":
 				want, wantTarget = "中转 → 落地", "1.1.1.1"
 			case "cf":
@@ -92,8 +93,8 @@ func TestComboForwardRenderAndAdvertise(t *testing.T) {
 			if item["displayTarget"] != wantTarget {
 				t.Errorf("unexpected public target for %s: %v", want, item["displayTarget"])
 			}
-			if item["nodeName"] != wantName {
-				t.Errorf("unexpected node name for %s: %v", want, item["nodeName"])
+			if item["displayIngress"] != wantIngress {
+				t.Errorf("unexpected ingress address for %s: %v", want, item["displayIngress"])
 			}
 			if item["description"] != want {
 				t.Errorf("unexpected public label: %v", item["description"])
@@ -115,7 +116,7 @@ func TestComboForwardRenderAndAdvertise(t *testing.T) {
 			t.Fatal(err)
 		}
 		stream := recorder.Body.String()
-		for _, private := range []string{"198.51.100.8", `"targetIp"`, `"targetPort"`, `"sourcePort"`, `"relay"`, `"nodeId"`} {
+		for _, private := range []string{"198.51.100.8", `"targetIp"`, `"targetPort"`, `"sourcePort"`, `"relay"`, `"nodeId"`, `"nodeName"`} {
 			if strings.Contains(stream, private) {
 				t.Errorf("private field or endpoint leaked in diagnosis stream: %s", private)
 			}
@@ -262,20 +263,20 @@ func TestComboForwardDualEntry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertEntryNames := func(work []diagnosisWorkItem) {
+	assertIngressAddresses := func(work []diagnosisWorkItem) {
 		t.Helper()
 		items := h.buildDiagnosisStreamStartItems(work)
 		for i, item := range items {
-			wantName := map[int64]string{a: "entry-a", b: "entry-b"}[work[i].fromNodeID]
+			wantAddress := map[int64]string{a: "198.51.100.7:20000", b: "198.51.100.9:20000"}[work[i].fromNodeID]
 			for _, result := range []map[string]interface{}{
 				item,
 				newDiagnosisTimeoutItem(work[i], "诊断超时"),
 			} {
-				name, hasName := result["nodeName"]
-				if hasName != (wantName != "") || (hasName && name != wantName) {
-					t.Fatalf("hop %d: want entry name %q, got %+v", i, wantName, result)
+				address, hasAddress := result["displayIngress"]
+				if hasAddress != (wantAddress != "") || (hasAddress && address != wantAddress) {
+					t.Fatalf("hop %d: want ingress address %q, got %+v", i, wantAddress, result)
 				}
-				for _, field := range []string{"nodeId", "targetIp", "targetPort"} {
+				for _, field := range []string{"nodeName", "nodeId", "targetIp", "targetPort"} {
 					if _, ok := result[field]; ok {
 						t.Fatalf("hop %d: private field %q in %+v", i, field, result)
 					}
@@ -287,12 +288,12 @@ func TestComboForwardDualEntry(t *testing.T) {
 	if err != nil || len(work) != 3 || work[0].targetPort != hops[2].Port || work[1].targetPort != hops[2].Port || work[2].fromNodeID != relay {
 		t.Fatalf("forward diagnosis = %+v, err = %v", work, err)
 	}
-	assertEntryNames(work)
+	assertIngressAddresses(work)
 	_, _, work, err = h.prepareTunnelDiagnosis(tunnel.ID, 1, 0)
 	if err != nil || len(work) != 3 || work[0].fromNodeID != entries[0] || work[1].fromNodeID != entries[1] || work[2].fromNodeID != relay {
 		t.Fatalf("tunnel diagnosis = %+v, err = %v", work, err)
 	}
-	assertEntryNames(work)
+	assertIngressAddresses(work)
 	items := h.buildDiagnosisStreamStartItems(work)
 	if items[0]["description"] != "入口 1 → 中转" || items[1]["description"] != "入口 2 → 中转" {
 		t.Fatalf("diagnosis labels = %+v", items)
@@ -400,6 +401,87 @@ func TestComboForwardTwoTenantSyntheticAccounting(t *testing.T) {
 	mustWriteFixture(t, db.First(&owner, 2).Error)
 	if owner.InFlow != 2200 {
 		t.Errorf("final accounting = %d, want 2200", owner.InFlow)
+	}
+}
+
+func TestComboForwardEditPortsAndTunnel(t *testing.T) {
+	r, err := repo.Open(t.TempDir() + "/panel.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	h := New(r, "test")
+	entry := seedRelayTargetNode(t, r, "entry", "198.51.100.7")
+	relay := seedRelayTargetNode(t, r, "relay", "198.51.100.8")
+	nextEntry := seedRelayTargetNode(t, r, "next-entry", "198.51.100.9")
+	nextRelay := seedRelayTargetNode(t, r, "next-relay", "198.51.100.10")
+	mustWriteFixture(t, r.DB().Exec("UPDATE node SET status = 1, port = '20000-30010'").Error)
+	comboTunnel := func(name string, entry, relay int64) int64 {
+		id := seedTunnelForNftables(t, h, name, entry)
+		mustWriteFixture(t, r.Transaction(func(tx *repo.Repository) error { return h.writeTunnelRelayTx(tx.DB(), id, relay) }))
+		return id
+	}
+	source := comboTunnel("source", entry, relay)
+	dest := comboTunnel("destination", nextEntry, nextRelay)
+	direct := seedTunnelForNftables(t, h, "direct", nextEntry)
+	ports, err := h.planForwardCombo([]int64{entry}, relay, 25000, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, err := r.CreateForwardTx(1, "admin", "before", source, "1.1.1.1:443", "round", time.Now().UnixMilli(), 0, nil, 0, "", 0, 0, 0, ports...)
+	mustWriteFixture(t, err)
+	mustWriteFixture(t, r.DB().Model(&model.Forward{}).Where("id = ?", id).Update("status", 0).Error)
+	edit := func(fields string, wantOK bool) {
+		t.Helper()
+		w := httptest.NewRecorder()
+		body := fmt.Sprintf(`{"id":%d,%s}`, id, fields)
+		h.forwardUpdate(w, withAdminClaims(httptest.NewRequest("POST", "/api/v1/forward/update", strings.NewReader(body))))
+		var reply struct{ Code int }
+		if err := json.Unmarshal(w.Body.Bytes(), &reply); err != nil || (reply.Code == 0) != wantOK {
+			t.Fatalf("update %s: %s (%v)", fields, w.Body.String(), err)
+		}
+	}
+	loadPorts := func() []forwardPortRecord {
+		t.Helper()
+		plan, err := h.listForwardPorts(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return plan
+	}
+	edit(`"name":"edited","inPort":25001,"inIp":"198.51.100.7"`, true)
+	want := slices.Clone(ports)
+	want[0].Port, want[0].InIP = 25001, "198.51.100.7"
+	if got := loadPorts(); !slices.Equal(got, want) {
+		t.Fatalf("entry edit must retain the same relay plan: %+v", got)
+	}
+	_, err = r.CreateForwardTx(1, "admin", "occupied", source, "1.1.1.1:443", "round", time.Now().UnixMilli(), 0, []int64{entry}, 25009, "", 0, 0, 0)
+	mustWriteFixture(t, err)
+	edit(`"inPort":25009`, false)
+	if got := loadPorts(); !slices.Equal(got, want) {
+		t.Fatalf("conflicting edit changed the installed plan: %+v", got)
+	}
+	// A live rule must not keep a partially deployed plan when a node rejects it.
+	mustWriteFixture(t, r.DB().Model(&model.Forward{}).Where("id = ?", id).Update("status", 1).Error)
+	edit(fmt.Sprintf(`"name":"must roll back","tunnelId":%d,"inPort":25002`, dest), false)
+	f, err := h.getForwardRecord(id)
+	if err != nil || f.TunnelID != source || f.Name != "edited" || !slices.Equal(loadPorts(), want) {
+		t.Fatalf("active migration did not restore original tunnel and full plan: %+v, %v", f, err)
+	}
+	mustWriteFixture(t, r.DB().Model(&model.Forward{}).Where("id = ?", id).Update("status", 0).Error)
+	edit(fmt.Sprintf(`"tunnelId":%d`, dest), true)
+	moved := loadPorts()
+	entries, rp, host, ok := comboPortPlan(moved)
+	if !ok || !slices.Equal(entries, []int64{nextEntry}) || rp.NodeID != nextRelay || host != "198.51.100.10" || moved[0].Port != 25001 || moved[0].InIP != "" {
+		t.Fatalf("invalid migrated combo plan: %+v", moved)
+	}
+	edit(fmt.Sprintf(`"tunnelId":%d,"inPort":25003`, direct), true)
+	if got := loadPorts(); !slices.Equal(got, []forwardPortRecord{{NodeID: nextEntry, Port: 25003}}) {
+		t.Fatalf("old relay remains after migration to direct: %+v", got)
+	}
+	edit(fmt.Sprintf(`"tunnelId":%d,"inPort":25004`, dest), true)
+	if got := loadPorts(); !isComboForward(got) || got[0].Port != 25004 {
+		t.Fatalf("migration from direct must allocate a combo plan: %+v", got)
 	}
 }
 

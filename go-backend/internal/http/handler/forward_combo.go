@@ -48,6 +48,47 @@ func (h *Handler) planForwardCombo(entries []int64, relayID int64, entryPort int
 	return append(ports, forwardPortRecord{NodeID: relayID, Port: relayPort, Relay: true}), nil
 }
 
+// An edit inside a tunnel keeps the installed relay listener and next hop.
+// When migrating to a different relay, allocate a complete new plan.
+func (h *Handler) planComboForwardEdit(entries []int64, relayID int64, port int, inIP string, hasInIP, preservePorts, tunnelChanged bool, oldPorts []forwardPortRecord) ([]forwardPortRecord, error) {
+	oldEntries, relay, host, ok := comboPortPlan(oldPorts)
+	if !ok || relay.NodeID != relayID {
+		if !tunnelChanged {
+			return nil, newForwardActionDeniedError("组合转发端口映射不完整")
+		}
+		return h.planForwardCombo(entries, relayID, port, inIP)
+	}
+	if !validComboNodes(entries, relayID) || (!tunnelChanged && len(oldEntries) != len(entries)) {
+		return nil, newForwardActionDeniedError("组合转发入口已变更，请刷新后重试")
+	}
+	byNode := make(map[int64]forwardPortRecord, len(oldEntries))
+	for _, item := range oldPorts {
+		if !item.Relay {
+			byNode[item.NodeID] = item
+		}
+	}
+	nextHop := net.JoinHostPort(host, strconv.Itoa(relay.Port))
+	plan := make([]forwardPortRecord, 0, len(entries)+1)
+	for _, entry := range entries {
+		previous, found := byNode[entry]
+		if !tunnelChanged && !found {
+			return nil, newForwardActionDeniedError("组合转发入口已变更，请刷新后重试")
+		}
+		item := forwardPortRecord{NodeID: entry, Port: port, InIP: inIP, NextHop: nextHop}
+		if !tunnelChanged {
+			item.NextHop = previous.NextHop
+			if !hasInIP {
+				item.InIP = previous.InIP
+			}
+			if preservePorts {
+				item.Port = previous.Port
+			}
+		}
+		plan = append(plan, item)
+	}
+	return append(plan, relay), nil
+}
+
 // comboPortPlan checks that all entries feed the same dedicated relay listener.
 func comboPortPlan(ports []forwardPortRecord) ([]int64, forwardPortRecord, string, bool) {
 	var relay forwardPortRecord

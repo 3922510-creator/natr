@@ -424,6 +424,7 @@ export function useForwardCrud({
       return {
         ...prev,
         tunnelId: nextTunnelId,
+        relayNodeId: findFormTunnel(nextTunnelId)?.relayNodeId,
         inPort: tunnelChanged && !isEdit ? null : prev.inPort,
         inIp: tunnelChanged ? "" : options.includes(prev.inIp) ? prev.inIp : "",
       };
@@ -435,8 +436,12 @@ export function useForwardCrud({
     const original = isEdit
       ? forwards.find((f) => f.id === form.id)
       : undefined;
-    const landingOnly = isEdit && Boolean(form.relayNodeId);
-    const inPort = landingOnly ? undefined : portForSave(original, form);
+    const targetCombo = Boolean(
+      (form.tunnelId
+        ? findFormTunnel(form.tunnelId)?.relayNodeId
+        : undefined) ?? form.relayNodeId,
+    );
+    const inPort = portForSave(original, form);
 
     if (!validateForm(inPort)) return;
 
@@ -464,13 +469,13 @@ export function useForwardCrud({
           : { inIp: form.inIp || undefined }),
         remoteAddr: processedRemoteAddr,
         strategy: addressCount > 1 ? form.strategy : "round",
-        proxyProtocol: form.proxyProtocolSend,
-        proxyProtocolReceive: form.proxyProtocolReceive,
-        proxyProtocolSend: form.proxyProtocolSend,
+        proxyProtocol: targetCombo ? 0 : form.proxyProtocolSend,
+        proxyProtocolReceive: targetCombo ? 0 : form.proxyProtocolReceive,
+        proxyProtocolSend: targetCombo ? 0 : form.proxyProtocolSend,
       };
 
       const res = isEdit
-        ? await updateForward(landingOnly ? { id: form.id, remoteAddr: processedRemoteAddr } : payload)
+        ? await updateForward(payload)
         : await createForward(payload);
 
       if (res.code === 0) {

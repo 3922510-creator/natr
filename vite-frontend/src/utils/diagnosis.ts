@@ -12,6 +12,7 @@ export interface DiagnosisEntry {
   fromChainType?: number;
   hopKind?: "internal" | "exit" | "cf";
   displayTarget?: string;
+  displayIngress?: string;
 }
 
 type HopTiming = Pick<DiagnosisEntry, "diagnosing" | "success" | "averageTime">;

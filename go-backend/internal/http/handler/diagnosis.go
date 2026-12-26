@@ -256,7 +256,7 @@ func (h *Handler) prepareForwardDiagnosis(forward *forwardRecord) (string, []dia
 	if isComboForward(ports) {
 		items, err := comboDiagnosisItems(ports, targets)
 		if err == nil {
-			h.addComboDiagnosisEntryNames(items)
+			err = h.addComboDiagnosisIngress(forward.TunnelID, items, ports)
 		}
 		return forward.Name, items, err
 	}
@@ -332,6 +332,7 @@ func (h *Handler) prepareTunnelDiagnosis(tunnelID, actorID int64, actorRole int)
 			ownerID = actorID
 		}
 		items := make([]diagnosisWorkItem, 0, len(entries)+1)
+		ingress := make([]forwardPortRecord, 0, len(entries))
 		for i, entry := range entries {
 			endpoints, err := h.repo.ListComboDiagnosisEndpoints(tunnelID, entry, relayID, ownerID)
 			if err != nil {
@@ -343,6 +344,7 @@ func (h *Handler) prepareTunnelDiagnosis(tunnelID, actorID int64, actorRole int)
 					continue
 				}
 				items = append(items, comboEntryDiagnosisItem(entry, host, port, i, len(entries)))
+				ingress = append(ingress, forwardPortRecord{NodeID: entry, Port: endpoint.EntryPort, InIP: endpoint.EntryIP})
 				break
 			}
 		}
@@ -350,7 +352,9 @@ func (h *Handler) prepareTunnelDiagnosis(tunnelID, actorID int64, actorRole int)
 			return "", "", nil, newDiagnosisClientError("没有可用的中转 TCP 转发端口，请先启用一条组合转发")
 		}
 		items = append(items, diagnosisWorkItem{fromNodeID: relayID, targetIP: comboCFDiagnosisHost, targetPort: comboCFDiagnosisPort, metadata: map[string]interface{}{"hopKind": "cf"}})
-		h.addComboDiagnosisEntryNames(items)
+		if err := h.addComboDiagnosisIngress(tunnelID, items, ingress); err != nil {
+			return "", "", nil, err
+		}
 		return tunnelName, "组合隧道", items, nil
 	}
 
@@ -388,17 +392,23 @@ func comboEntryDiagnosisItem(entry int64, host string, port, index, count int) d
 	return diagnosisWorkItem{fromNodeID: entry, targetIP: host, targetPort: port, metadata: metadata}
 }
 
-// Resolve only entry names before streaming so every result, including timeouts,
-// labels the same entry without disclosing the relay's identity.
-func (h *Handler) addComboDiagnosisEntryNames(items []diagnosisWorkItem) {
+// The display address comes from the advertised entry listener, never the probe endpoint.
+func (h *Handler) addComboDiagnosisIngress(tunnelID int64, items []diagnosisWorkItem, ports []forwardPortRecord) error {
+	addresses, err := h.repo.DiagnosisIngressAddresses(tunnelID, ports)
+	if err != nil {
+		return err
+	}
 	for _, item := range items {
 		if item.metadata["hopKind"] != "internal" {
 			continue
 		}
-		if node, err := h.getNodeRecord(item.fromNodeID); err == nil {
-			item.metadata["entryName"] = strings.TrimSpace(node.Name)
+		address := addresses[item.fromNodeID]
+		host, _, err := net.SplitHostPort(address)
+		if err == nil && !net.ParseIP(host).Equal(net.ParseIP(item.targetIP)) {
+			item.metadata["displayIngress"] = address
 		}
 	}
+	return nil
 }
 
 // Use the installed port plan rather than probing the final address from the entry.
@@ -634,8 +644,8 @@ func newDiagnosisResultItem(fromNodeID int64, targetIP string, targetPort int, d
 		}
 		switch metadata["hopKind"] {
 		case "internal":
-			if name, ok := metadata["entryName"].(string); ok && name != "" {
-				item["nodeName"] = name
+			if address, ok := metadata["displayIngress"].(string); ok && address != "" {
+				item["displayIngress"] = address
 			}
 		case "exit":
 			item["description"] = "中转 → 落地"

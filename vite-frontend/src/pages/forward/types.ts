@@ -32,6 +32,7 @@ export interface Forward {
 
 export interface Tunnel {
   id: number;
+  relayNodeId?: number;
   name: string;
   type?: number;
   inIp?: string;

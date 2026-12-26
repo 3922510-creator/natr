@@ -160,13 +160,8 @@ function DiagnosisTopology({
 
             return (
               <li key={index} className="flex items-start">
-                <div className="w-12 shrink-0 sm:w-16">
-                  <div className={topologyNode}>{label}</div>
-                  {entry.nodeName && (
-                    <p className="mt-1 text-center text-xs text-default-500 [overflow-wrap:anywhere]">
-                      {entry.nodeName}
-                    </p>
-                  )}
+                <div className={`${topologyNode} w-12 shrink-0 sm:w-16`}>
+                  {label}
                 </div>
                 <DiagnosisLink label={`${label} → 中转`} result={entry} />
               </li>
@@ -198,24 +193,33 @@ function DiagnosisTopology({
           })}
         </ol>
       </div>
-      {singleDestination?.displayTarget && (
-        <p className="mt-2 text-right text-xs break-all text-default-500">
-          {singleDestination.displayTarget}
-        </p>
-      )}
-      {destinations.length > 1 &&
-        destinations.some((item) => item.displayTarget) && (
-          <ul className="mt-2 space-y-1 text-right text-xs break-all text-default-500">
-            {destinations.map(
+      {(entries.some((item) => item.displayIngress) ||
+        destinations.some((item) => item.displayTarget)) && (
+        <div className="mt-2 grid grid-cols-2 gap-x-3 text-xs text-default-500 [overflow-wrap:anywhere]">
+          <ul className="min-w-0 space-y-1">
+            {entries.map(
               (item, index) =>
-                item.displayTarget && (
+                item.displayIngress && (
                   <li key={index}>
-                    落地 {index + 1}：{item.displayTarget}
+                    入口{entries.length > 1 ? ` ${index + 1}` : ""}：
+                    {item.displayIngress}
                   </li>
                 ),
             )}
           </ul>
-        )}
+          <ul className="min-w-0 space-y-1 text-right">
+            {destinations.map(
+              (item, index) =>
+                item.displayTarget && (
+                  <li key={index}>
+                    {!singleDestination && `落地 ${index + 1}：`}
+                    {item.displayTarget}
+                  </li>
+                ),
+            )}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

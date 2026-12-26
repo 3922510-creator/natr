@@ -603,12 +603,12 @@ func (h *Handler) applyTunnelDeleteForwardMigration(plan tunnelForwardMigrationP
 		if err := h.validateForwardPortOnEntryNodes(plan.targetNodes, plan.targetPort, plan.forward.ID); err != nil {
 			return err
 		}
-		return h.saveForwardChange(plan.forward, plan.targetTunnelID, forwardPortEntries(plan.targetNodes, plan.targetPort, ""), nil)
+		return h.saveForwardChange(plan.forward, plan.targetTunnelID, forwardPortEntries(plan.targetNodes, plan.targetPort, ""), nil, false)
 	}()
 	if err != nil {
 		return nil, err
 	}
-	warnings, err := h.deployForwardChange(plan.forward, plan.oldPorts, plan.keptNodeIDs, plan.removedNodeIDs)
+	warnings, err := h.deployForwardChange(plan.forward, plan.oldPorts, plan.keptNodeIDs, plan.removedNodeIDs, false)
 	if err != nil {
 		err = errors.Join(err, h.rollbackForwardMutation(plan.forward, plan.oldPorts))
 	}

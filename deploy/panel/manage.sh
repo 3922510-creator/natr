@@ -2,7 +2,7 @@
 set -euo pipefail
 umask 077
 
-version=0.1.4
+version=0.1.6
 repo=3922510-creator/natr
 self=$(realpath -- "${BASH_SOURCE[0]}")
 default=install

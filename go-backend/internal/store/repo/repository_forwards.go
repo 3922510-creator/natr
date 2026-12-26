@@ -12,8 +12,10 @@ import (
 )
 
 type ComboDiagnosisEndpoint struct {
-	NextHop string
-	Port    int
+	NextHop   string
+	Port      int
+	EntryPort int
+	EntryIP   string
 }
 
 // ListComboDiagnosisEndpoints returns active IX listeners from the installed port plan.
@@ -23,7 +25,7 @@ func (r *Repository) ListComboDiagnosisEndpoints(tunnelID, entryID, relayID, use
 		return nil, err
 	}
 	query := r.db.Table("forward AS f").
-		Select("entry.next_hop, ix.port").
+		Select("entry.next_hop, ix.port, entry.port AS entry_port, COALESCE(entry.in_ip, '') AS entry_ip").
 		Joins("JOIN forward_port AS entry ON entry.forward_id = f.id AND entry.node_id = ? AND entry.relay = 0", entryID).
 		Joins("JOIN forward_port AS ix ON ix.forward_id = f.id AND ix.node_id = ? AND ix.relay = 1", relayID).
 		Where("f.tunnel_id = ? AND f.status = 1 AND f.pause_pending = 0 AND f.resume_pending = 0 AND entry.next_hop <> ''", tunnelID)
@@ -33,6 +35,36 @@ func (r *Repository) ListComboDiagnosisEndpoints(tunnelID, entryID, relayID, use
 	var endpoints []ComboDiagnosisEndpoint
 	err := query.Order("f.id, ix.port").Scan(&endpoints).Error
 	return endpoints, err
+}
+
+// DiagnosisIngressAddresses resolves only the selected ingress ports and uses
+// the same advertised address and IP-family preference as the rule list.
+func (r *Repository) DiagnosisIngressAddresses(tunnelID int64, ports []model.ForwardPortRecord) (map[int64]string, error) {
+	if err := r.ensureReady(); err != nil {
+		return nil, err
+	}
+	var tunnel model.Tunnel
+	if err := r.db.Select("ip_preference").Where("id = ?", tunnelID).Take(&tunnel).Error; err != nil {
+		return nil, err
+	}
+	addresses := make(map[int64]string, len(ports))
+	for _, p := range ports {
+		if p.Relay || p.Port <= 0 {
+			continue
+		}
+		node, err := r.GetNodeRecord(p.NodeID)
+		if err != nil {
+			return nil, err
+		}
+		if node == nil {
+			continue
+		}
+		addresses[p.NodeID], _ = resolveForwardIngress([]forwardIngressRow{{
+			Port: sql.NullInt64{Int64: int64(p.Port), Valid: true}, InIP: sql.NullString{String: p.InIP, Valid: p.InIP != ""},
+			ServerIP: sql.NullString{String: node.ServerIP}, ServerIPV4: sql.NullString{String: node.ServerIPv4}, ServerIPV6: sql.NullString{String: node.ServerIPv6},
+		}}, strings.TrimSpace(tunnel.IPPreference))
+	}
+	return addresses, nil
 }
 
 // ListForwards scopes the query before loading ingress data. Zero selects the admin view.

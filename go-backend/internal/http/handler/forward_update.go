@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -60,7 +61,8 @@ func (h *Handler) forwardUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if isComboForward(oldPorts) {
+	oldCombo := isComboForward(oldPorts)
+	if _, landingOnly := req["remoteAddr"]; oldCombo && len(req) == 2 && landingOnly {
 		h.updateComboLanding(w, req, forward, oldPorts, actorUserID, actorRole)
 		return
 	}
@@ -154,12 +156,7 @@ func (h *Handler) forwardUpdate(w http.ResponseWriter, r *http.Request) {
 	tunnelChanged := tunnelID != forward.TunnelID
 	oldNodeIDs := forwardPortNodeIDs(oldPorts)
 	newNodeIDs := uniqueInt64s(fwdEntryNodes)
-	var removedNodeIDs []int64
-	var keptNodeIDs []int64
-	if tunnelChanged {
-		removedNodeIDs = diffInt64s(oldNodeIDs, newNodeIDs)
-		keptNodeIDs = diffInt64s(oldNodeIDs, removedNodeIDs)
-	}
+	var targetCombo, replacePlan bool
 	requestedPort, err := parseForwardPort(req["inPort"])
 	if err != nil {
 		response.WriteJSON(w, response.ErrDefault(err.Error()))
@@ -200,6 +197,32 @@ func (h *Handler) forwardUpdate(w http.ResponseWriter, r *http.Request) {
 		h.forwardPortMu.Lock()
 		defer h.forwardPortMu.Unlock()
 
+		// Tunnel mutations use the same port lock. Do not use an entry list
+		// read before a concurrent tunnel edit for validation or allocation.
+		currentEntries, err := h.tunnelEntryNodeIDs(tunnelID)
+		if err != nil {
+			validation = err
+			return
+		}
+		if !slices.Equal(currentEntries, fwdEntryNodes) {
+			validation = newForwardActionDeniedError("隧道入口已变更，请刷新后重试")
+			return
+		}
+		relayID, err := h.repo.TunnelComboRelayID(tunnelID)
+		if err != nil {
+			validation = err
+			return
+		}
+		targetCombo = relayID > 0
+		if (oldCombo || targetCombo) && (forward.PausePending != 0 || forward.ResumePending != 0) {
+			validation = newForwardActionDeniedError("转发正在切换状态，请稍后重试")
+			return
+		}
+		if targetCombo && (proxyProtocol != 0 || proxyProtocolReceive != 0 || proxyProtocolSend != 0) {
+			validation = newForwardActionDeniedError("组合转发暂不支持 PROXY Protocol")
+			return
+		}
+
 		// A tunnel may have a different port on each entry. Only an explicit
 		// port change or a migration requests one common port.
 		preservePorts := !tunnelChanged && requestedPort <= 0 && len(oldPorts) > 0
@@ -207,7 +230,8 @@ func (h *Handler) forwardUpdate(w http.ResponseWriter, r *http.Request) {
 		if !preservePorts {
 			if port <= 0 {
 				if !inPortProvided {
-					port = pickForwardPortFromRecords(oldPorts)
+					entryPorts := slices.DeleteFunc(slices.Clone(oldPorts), func(p forwardPortRecord) bool { return p.Relay })
+					port = pickForwardPortFromRecords(entryPorts)
 				}
 				if port <= 0 {
 					port = h.pickTunnelPort(tunnelID)
@@ -223,7 +247,26 @@ func (h *Handler) forwardUpdate(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		var entries []forwardPortReplaceEntry
+		var plan []forwardPortRecord
 		switch {
+		case targetCombo:
+			plan, validation = h.planComboForwardEdit(fwdEntryNodes, relayID, port, inIp, hasInIP, preservePorts, tunnelChanged, oldPorts)
+			if validation != nil {
+				return
+			}
+			newNodeIDs = forwardPortNodeIDs(plan)
+			if !tunnelChanged && slices.Equal(plan, oldPorts) {
+				plan = nil
+			}
+		case oldCombo:
+			if !tunnelChanged {
+				validation = newForwardActionDeniedError("组合隧道配置已变更，请刷新后重试")
+				return
+			}
+			plan = make([]forwardPortRecord, 0, len(fwdEntryNodes))
+			for _, nodeID := range fwdEntryNodes {
+				plan = append(plan, forwardPortRecord{NodeID: nodeID, Port: port, InIP: inIp})
+			}
 		case preservePorts && hasInIP:
 			for _, fp := range oldPorts {
 				entries = append(entries, forwardPortReplaceEntry{NodeID: fp.NodeID, Port: fp.Port, InIP: inIp})
@@ -233,12 +276,19 @@ func (h *Handler) forwardUpdate(w http.ResponseWriter, r *http.Request) {
 		case !preservePorts:
 			entries = buildForwardPortEntriesWithPreservedInIP(fwdEntryNodes, oldPorts, port)
 		}
-		if entries != nil {
+		replacePlan = plan != nil
+		if entries != nil || replacePlan {
 			portResToken = h.reserveForwardPorts(forward.ID, oldPorts)
 		}
 		updateErr = h.saveForwardChange(forward, tunnelID, entries, func(tx *repo.Repository) error {
-			return tx.UpdateForward(id, name, tunnelID, remoteAddr, strategy, time.Now().UnixMilli(), proxyProtocol, proxyProtocolReceive, proxyProtocolSend)
-		})
+			if err := tx.UpdateForward(id, name, tunnelID, remoteAddr, strategy, time.Now().UnixMilli(), proxyProtocol, proxyProtocolReceive, proxyProtocolSend); err != nil {
+				return err
+			}
+			if replacePlan {
+				return tx.ReplaceForwardPortPlan(id, plan)
+			}
+			return nil
+		}, replacePlan)
 		if updateErr != nil {
 			if portResToken != 0 {
 				h.releaseForwardPorts(portResToken)
@@ -259,7 +309,30 @@ func (h *Handler) forwardUpdate(w http.ResponseWriter, r *http.Request) {
 		writeForwardError(w, "forward.update.save", updateErr)
 		return
 	}
-	warnings, err := h.deployForwardChange(forward, oldPorts, keptNodeIDs, removedNodeIDs)
+	var warnings []string
+	var removedNodeIDs, keptNodeIDs []int64
+	if tunnelChanged {
+		removedNodeIDs = diffInt64s(oldNodeIDs, newNodeIDs)
+		keptNodeIDs = diffInt64s(oldNodeIDs, removedNodeIDs)
+	}
+	if oldCombo && !tunnelChanged && !replacePlan {
+		// Name edits require no node apply. Landing/strategy changes only
+		// affect the relay, so an offline entry must not block these edits.
+		if forward.Status == 1 && (remoteAddr != forward.RemoteAddr || strategy != forward.Strategy) {
+			_, relayPort, _, _ := comboPortPlan(oldPorts)
+			var warning string
+			warning, _, err = h.syncSingleRealmNode(relayPort.NodeID, realmRenderOptions{requiredForwardID: id})
+			if err == nil && warning != "" {
+				err = errors.New(warning)
+			}
+		}
+	} else if (!oldCombo && !targetCombo) || forward.Status == 1 {
+		warnings, err = h.deployForwardChange(forward, oldPorts, keptNodeIDs, removedNodeIDs, oldCombo || targetCombo)
+	} else {
+		// A paused rule has no new listeners to apply. Keep retrying any old
+		// listener cleanup without making a paused edit depend on live nodes.
+		warnings = h.cleanupRemovedForwardNodes(removedNodeIDs)
+	}
 	if err != nil {
 		if rbErr := h.rollbackForwardMutationWithRelease(forward, oldPorts, &slotReserved, &portResToken); rbErr != nil {
 			log.Printf("forward.update rollback failed id=%d: deploy=%T rollback=%T", id, err, rbErr)
@@ -317,7 +390,7 @@ func forwardPortEntries(nodeIDs []int64, port int, inIP string) []forwardPortRep
 
 // The caller holds forwardPortMu. A migration must never publish the new
 // tunnel without a durable record of the old runtime and its ports.
-func (h *Handler) saveForwardChange(old *forwardRecord, target int64, entries []forwardPortReplaceEntry, update func(*repo.Repository) error) error {
+func (h *Handler) saveForwardChange(old *forwardRecord, target int64, entries []forwardPortReplaceEntry, update func(*repo.Repository) error, completePlan bool) error {
 	if old.TunnelID != target {
 		h.forwardCleanupMu.Lock()
 		defer h.forwardCleanupMu.Unlock()
@@ -328,8 +401,8 @@ func (h *Handler) saveForwardChange(old *forwardRecord, target int64, entries []
 			if err != nil {
 				return err
 			}
-			if relayID > 0 {
-				return newForwardActionDeniedError("无法迁移至组合隧道，请在该隧道下创建转发")
+			if relayID > 0 && !completePlan {
+				return newForwardActionDeniedError("请在编辑规则中选择目标组合隧道")
 			}
 			current, err := tx.GetForwardRecord(old.ID)
 			if err != nil {
@@ -397,7 +470,7 @@ func (h *Handler) migrateForward(id, actorID int64, role int, target int64) ([]s
 			return err
 		}
 		portResToken = h.reserveForwardPorts(f.ID, ports)
-		if err := h.saveForwardChange(f, target, forwardPortEntries(nodes, port, ""), nil); err != nil {
+		if err := h.saveForwardChange(f, target, forwardPortEntries(nodes, port, ""), nil, false); err != nil {
 			if portResToken != 0 {
 				h.releaseForwardPorts(portResToken)
 				portResToken = 0
@@ -421,7 +494,7 @@ func (h *Handler) migrateForward(id, actorID int64, role int, target int64) ([]s
 	}()
 	oldNodes := forwardPortNodeIDs(ports)
 	removed := diffInt64s(oldNodes, nodes)
-	warnings, err := h.deployForwardChange(f, ports, diffInt64s(oldNodes, removed), removed)
+	warnings, err := h.deployForwardChange(f, ports, diffInt64s(oldNodes, removed), removed, false)
 	if err != nil {
 		if rbErr := h.rollbackForwardMutationWithRelease(f, ports, &reserved, &portResToken); rbErr != nil {
 			return nil, fmt.Errorf("%w（回滚失败：%v）", err, rbErr)
@@ -430,7 +503,7 @@ func (h *Handler) migrateForward(id, actorID int64, role int, target int64) ([]s
 	return warnings, err
 }
 
-func (h *Handler) deployForwardChange(old *forwardRecord, oldPorts []forwardPortRecord, kept, removed []int64) ([]string, error) {
+func (h *Handler) deployForwardChange(old *forwardRecord, oldPorts []forwardPortRecord, kept, removed []int64, requireConfirmation bool) ([]string, error) {
 	updated, err := h.getForwardRecord(old.ID)
 	if err != nil {
 		return nil, err
@@ -448,19 +521,26 @@ func (h *Handler) deployForwardChange(old *forwardRecord, oldPorts []forwardPort
 	if err != nil {
 		return nil, err
 	}
-	warnings := append([]string(nil), syncWarnings...)
+	if requireConfirmation && len(syncWarnings) > 0 {
+		return nil, newForwardActionDeniedError(strings.Join(syncWarnings, "；"))
+	}
 	if len(syncWarnings) == 0 {
 		for id, lastID := range keptLastID {
 			_ = h.repo.FinishForwardCleanups(id, lastID)
 		}
 	}
+	return append(syncWarnings, h.cleanupRemovedForwardNodes(removed)...), nil
+}
+
+func (h *Handler) cleanupRemovedForwardNodes(removed []int64) []string {
+	var warnings []string
 	for _, id := range removed {
 		if err := h.flushForwardCleanups(id); err != nil {
 			log.Printf("forward.update cleanup pending node=%d: %T", id, err)
 			warnings = append(warnings, fmt.Sprintf("服务器 %s 旧监听等待清理，稍后重试。", h.nodeLabel(id)))
 		}
 	}
-	return warnings, nil
+	return warnings
 }
 
 func (h *Handler) rollbackForwardMutation(oldForward *forwardRecord, oldPorts []forwardPortRecord) error {
@@ -543,11 +623,7 @@ func (h *Handler) rollbackForwardMutationWithRelease(oldForward *forwardRecord, 
 			); err != nil {
 				return err
 			}
-			entries := make([]forwardPortReplaceEntry, len(oldPorts))
-			for i, fp := range oldPorts {
-				entries[i] = forwardPortReplaceEntry{NodeID: fp.NodeID, Port: fp.Port, InIP: fp.InIP}
-			}
-			return tx.ReplaceForwardPorts(oldForward.ID, entries)
+			return tx.ReplaceForwardPortPlan(oldForward.ID, oldPorts)
 		})
 	}()
 
@@ -561,7 +637,7 @@ func (h *Handler) rollbackForwardMutationWithRelease(oldForward *forwardRecord, 
 	if restored, err := h.getForwardRecord(oldForward.ID); err == nil {
 		ports, pErr := h.listForwardPorts(restored.ID)
 		if pErr == nil {
-			if err := h.syncRealmNodesBestEffort(forwardPortNodeIDs(ports), realmRenderOptions{}); err != nil {
+			if err := h.syncRealmNodesBestEffort(forwardDeployNodeIDs(ports), realmRenderOptions{}); err != nil {
 				log.Printf("restore forward %d: %v", restored.ID, err)
 			}
 		}

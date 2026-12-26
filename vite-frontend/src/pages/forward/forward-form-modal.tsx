@@ -1,10 +1,10 @@
-import { useEffect, useId, useRef, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
+
+import { useEffect, useId, useRef, useState } from "react";
 import { Zap } from "lucide-react";
 
 import { suggestForwardPort } from "@/api";
 import { Label } from "@/components/ui/label";
-
 import { Button } from "@/shadcn-bridge/heroui/button";
 import { Input } from "@/shadcn-bridge/heroui/input";
 import { Textarea } from "@/shadcn-bridge/heroui/input";
@@ -37,32 +37,55 @@ export interface ForwardFormModalProps {
   tunnels: Tunnel[];
 }
 
-type PortFieldProps = Pick<ForwardFormModalProps, "form" | "setForm" | "isEdit" | "errors" | "portRangeText" | "submitLoading">;
+type PortFieldProps = Pick<
+  ForwardFormModalProps,
+  "form" | "setForm" | "isEdit" | "errors" | "portRangeText" | "submitLoading"
+>;
 
-function PortField({ form, setForm, isEdit, errors, portRangeText, submitLoading }: PortFieldProps) {
+function PortField({
+  form,
+  setForm,
+  isEdit,
+  errors,
+  portRangeText,
+  submitLoading,
+}: PortFieldProps) {
   const inputId = useId();
   const request = useRef(0);
   const [loading, setLoading] = useState(false);
   const [suggestionError, setSuggestionError] = useState("");
-  useEffect(() => () => { request.current++; }, []);
+
+  useEffect(
+    () => () => {
+      request.current++;
+    },
+    [],
+  );
 
   async function suggest() {
     if (!form.tunnelId || loading) return;
     const id = ++request.current;
     const tunnelId = form.tunnelId;
+
     setLoading(true);
     setSuggestionError("");
     try {
       const res = await suggestForwardPort(Number(tunnelId));
+
       if (id !== request.current) return;
       const port = res.data?.port;
+
       if (res.code !== 0 || !port) {
         setSuggestionError(res.msg || "暂时无法分配端口，请重试");
+
         return;
       }
-      setForm((prev) => prev.tunnelId === tunnelId ? { ...prev, inPort: port } : prev);
+      setForm((prev) =>
+        prev.tunnelId === tunnelId ? { ...prev, inPort: port } : prev,
+      );
     } catch {
-      if (id === request.current) setSuggestionError("暂时无法分配端口，请重试");
+      if (id === request.current)
+        setSuggestionError("暂时无法分配端口，请重试");
     } finally {
       if (id === request.current) setLoading(false);
     }
@@ -71,12 +94,15 @@ function PortField({ form, setForm, isEdit, errors, portRangeText, submitLoading
   const error = suggestionError || errors.inPort;
   const descriptionId = `${inputId}-description`;
   const errorId = `${inputId}-error`;
+
   return (
     <div className="space-y-1.5">
       <Label htmlFor={inputId}>入口端口</Label>
       <div className="flex gap-2.5">
         <Input
-          aria-describedby={error ? `${descriptionId} ${errorId}` : descriptionId}
+          aria-describedby={
+            error ? `${descriptionId} ${errorId}` : descriptionId
+          }
           classNames={{ base: "min-w-0 flex-1", input: "min-w-0" }}
           id={inputId}
           isInvalid={!!error}
@@ -86,10 +112,14 @@ function PortField({ form, setForm, isEdit, errors, portRangeText, submitLoading
           variant="bordered"
           onChange={(e) => {
             const value = e.target.value;
+
             request.current++;
             setLoading(false);
             setSuggestionError("");
-            setForm((prev) => ({ ...prev, inPort: value ? Number(value) : null }));
+            setForm((prev) => ({
+              ...prev,
+              inPort: value ? Number(value) : null,
+            }));
           }}
         />
         {!isEdit && (
@@ -97,7 +127,9 @@ function PortField({ form, setForm, isEdit, errors, portRangeText, submitLoading
             className="h-auto shrink-0 whitespace-nowrap px-3"
             disabled={!form.tunnelId || submitLoading}
             isLoading={loading}
-            startContent={!loading && <Zap aria-hidden="true" className="size-4" />}
+            startContent={
+              !loading && <Zap aria-hidden="true" className="size-4" />
+            }
             type="button"
             variant="flat"
             onPress={() => void suggest()}
@@ -110,9 +142,15 @@ function PortField({ form, setForm, isEdit, errors, portRangeText, submitLoading
         {[
           isEdit ? "保持原值或留空可保留各入口端口" : "留空可在保存时自动分配",
           portRangeText,
-        ].filter(Boolean).join("，")}
+        ]
+          .filter(Boolean)
+          .join("，")}
       </p>
-      {error && <p className="text-xs text-danger" id={errorId} role="alert">{error}</p>}
+      {error && (
+        <p className="text-xs text-danger" id={errorId} role="alert">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
@@ -135,7 +173,11 @@ export function ForwardFormModal({
   submitLoading,
   tunnels,
 }: ForwardFormModalProps) {
-  const landingOnly = isEdit && Boolean(form.relayNodeId);
+  const targetCombo = Boolean(
+    tunnels.find((tunnel) => tunnel.id === form.tunnelId)?.relayNodeId ??
+      form.relayNodeId,
+  );
+
   return (
     <Modal
       classNames={{
@@ -152,15 +194,16 @@ export function ForwardFormModal({
           <>
             <ModalHeader className="flex flex-col gap-1">
               <h2 className="text-xl font-bold">
-                {landingOnly ? "编辑落地" : isEdit ? "编辑规则" : "新增规则"}
+                {isEdit ? "编辑规则" : "新增规则"}
               </h2>
               <p className="text-small text-default-500">
-                {landingOnly ? `${form.name} · 保留入口及 IX 中间端口` : isEdit ? "修改现有规则配置的信息" : "创建新的规则配置"}
+                {isEdit
+                  ? "更改入口端口、监听 IP 或隧道可能短暂中断连接"
+                  : "创建新的规则配置"}
               </p>
             </ModalHeader>
             <ModalBody>
               <div className="space-y-4 pb-4">
-                {!landingOnly && <>
                 <Input
                   errorMessage={errors.name}
                   isInvalid={!!errors.name}
@@ -198,15 +241,17 @@ export function ForwardFormModal({
                   ))}
                 </Select>
 
-                {modalOpen && <PortField
-                  key={`${isEdit}:${form.tunnelId}`}
-                  errors={errors}
-                  form={form}
-                  isEdit={isEdit}
-                  portRangeText={portRangeText}
-                  setForm={setForm}
-                  submitLoading={submitLoading}
-                />}
+                {modalOpen && (
+                  <PortField
+                    key={`${isEdit}:${form.tunnelId}`}
+                    errors={errors}
+                    form={form}
+                    isEdit={isEdit}
+                    portRangeText={portRangeText}
+                    setForm={setForm}
+                    submitLoading={submitLoading}
+                  />
+                )}
 
                 <Select
                   description={
@@ -247,7 +292,6 @@ export function ForwardFormModal({
                     <SelectItem key={ip}>{ip}</SelectItem>
                   ))}
                 </Select>
-                </>}
 
                 <Textarea
                   description="格式: IP:端口 或 域名:端口，支持多个地址（每行一个）"
@@ -267,7 +311,7 @@ export function ForwardFormModal({
                   }
                 />
 
-                {!landingOnly && getAddressCount(form.remoteAddr) > 1 && (
+                {getAddressCount(form.remoteAddr) > 1 && (
                   <Select
                     description="多个目标地址的负载均衡策略"
                     label="负载策略"
@@ -284,65 +328,67 @@ export function ForwardFormModal({
                     <SelectItem key="hash">哈希模式 - IP 哈希</SelectItem>
                   </Select>
                 )}
-                {!landingOnly && <Accordion className="px-0" variant="light">
-                  <AccordionItem
-                    key="advanced"
-                    aria-label="高级设置"
-                    className="border-b-0 [&_[data-slot=accordion-trigger]]:no-underline [&_[data-slot=accordion-trigger]]:hover:no-underline"
-                    title={
-                      <span className="text-small text-default-500 font-medium">
-                        高级设置
-                      </span>
-                    }
-                  >
-                    <div className="space-y-4 pb-2">
-                      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                        <Select
-                          description="入口监听接收 PROXY protocol，用于读取上游传入的真实客户端 IP。"
-                          label="Proxy Protocol 接收"
-                          placeholder="禁用"
-                          selectedKeys={[
-                            String(form.proxyProtocolReceive || 0),
-                          ]}
-                          variant="bordered"
-                          onSelectionChange={(keys) => {
-                            const selectedKey = Array.from(keys)[0] as string;
+                {!targetCombo && (
+                  <Accordion className="px-0" variant="light">
+                    <AccordionItem
+                      key="advanced"
+                      aria-label="高级设置"
+                      className="border-b-0 [&_[data-slot=accordion-trigger]]:no-underline [&_[data-slot=accordion-trigger]]:hover:no-underline"
+                      title={
+                        <span className="text-small text-default-500 font-medium">
+                          高级设置
+                        </span>
+                      }
+                    >
+                      <div className="space-y-4 pb-2">
+                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                          <Select
+                            description="入口监听接收 PROXY protocol，用于读取上游传入的真实客户端 IP。"
+                            label="Proxy Protocol 接收"
+                            placeholder="禁用"
+                            selectedKeys={[
+                              String(form.proxyProtocolReceive || 0),
+                            ]}
+                            variant="bordered"
+                            onSelectionChange={(keys) => {
+                              const selectedKey = Array.from(keys)[0] as string;
 
-                            setForm((prev) => ({
-                              ...prev,
-                              proxyProtocolReceive: Number(selectedKey),
-                            }));
-                          }}
-                        >
-                          <SelectItem key="0">禁用</SelectItem>
-                          <SelectItem key="1">Version 1</SelectItem>
-                          <SelectItem key="2">Version 2</SelectItem>
-                        </Select>
-                        <Select
-                          description="连接目标地址时发送 PROXY protocol，用于向下游透传客户端真实 IP。"
-                          label="Proxy Protocol 发送"
-                          placeholder="禁用"
-                          selectedKeys={[String(form.proxyProtocolSend || 0)]}
-                          variant="bordered"
-                          onSelectionChange={(keys) => {
-                            const selectedKey = Array.from(keys)[0] as string;
-                            const proxyProtocolSend = Number(selectedKey);
+                              setForm((prev) => ({
+                                ...prev,
+                                proxyProtocolReceive: Number(selectedKey),
+                              }));
+                            }}
+                          >
+                            <SelectItem key="0">禁用</SelectItem>
+                            <SelectItem key="1">Version 1</SelectItem>
+                            <SelectItem key="2">Version 2</SelectItem>
+                          </Select>
+                          <Select
+                            description="连接目标地址时发送 PROXY protocol，用于向下游透传客户端真实 IP。"
+                            label="Proxy Protocol 发送"
+                            placeholder="禁用"
+                            selectedKeys={[String(form.proxyProtocolSend || 0)]}
+                            variant="bordered"
+                            onSelectionChange={(keys) => {
+                              const selectedKey = Array.from(keys)[0] as string;
+                              const proxyProtocolSend = Number(selectedKey);
 
-                            setForm((prev) => ({
-                              ...prev,
-                              proxyProtocol: proxyProtocolSend,
-                              proxyProtocolSend,
-                            }));
-                          }}
-                        >
-                          <SelectItem key="0">禁用</SelectItem>
-                          <SelectItem key="1">Version 1</SelectItem>
-                          <SelectItem key="2">Version 2</SelectItem>
-                        </Select>
+                              setForm((prev) => ({
+                                ...prev,
+                                proxyProtocol: proxyProtocolSend,
+                                proxyProtocolSend,
+                              }));
+                            }}
+                          >
+                            <SelectItem key="0">禁用</SelectItem>
+                            <SelectItem key="1">Version 1</SelectItem>
+                            <SelectItem key="2">Version 2</SelectItem>
+                          </Select>
+                        </div>
                       </div>
-                    </div>
-                  </AccordionItem>
-                </Accordion>}
+                    </AccordionItem>
+                  </Accordion>
+                )}
               </div>
             </ModalBody>
             <ModalFooter>
