@@ -22,6 +22,12 @@ import {
 import { writeLoginSession } from "@/utils/session";
 import { useWebViewMode } from "@/hooks/useWebViewMode";
 
+const credentialClassNames = {
+  // Clip the autofill paint to the rounded field, not the wrapper's focus ring.
+  inputWrapper: "h-10 overflow-hidden",
+  input: "login-autofill h-full text-sm font-medium",
+};
+
 interface LoginForm {
   username: string;
   password: string;
@@ -229,11 +235,7 @@ export default function IndexPage() {
                   <>
                     <Input
                       autoComplete="username"
-                      classNames={{
-                        inputWrapper:
-                          "bg-background border border-input h-10 rounded-lg",
-                        input: "login-autofill text-sm font-medium",
-                      }}
+                      classNames={credentialClassNames}
                       errorMessage={errors.username}
                       isDisabled={loading}
                       isInvalid={!!errors.username}
@@ -249,11 +251,7 @@ export default function IndexPage() {
 
                     <Input
                       autoComplete="current-password"
-                      classNames={{
-                        inputWrapper:
-                          "bg-background border border-input h-10 rounded-lg",
-                        input: "login-autofill text-sm font-medium",
-                      }}
+                      classNames={credentialClassNames}
                       endContent={
                         <button
                           aria-label={
