@@ -2,7 +2,7 @@
 set -euo pipefail
 umask 077
 
-version=0.1.7
+version=0.1.9
 repo=3922510-creator/natr
 self=$(realpath -- "${BASH_SOURCE[0]}")
 default=install
@@ -18,7 +18,19 @@ site=/etc/natr/Caddyfile
 main_caddy=/etc/caddy/Caddyfile
 
 prompt() { printf '%s' "$1" >&"$tty"; }
-confirm() { local answer; prompt "$1 输入 y 确认："; IFS= read -r answer <&"$tty" && [[ $answer == y ]]; }
+confirm() { local answer; printf '\n  %s\n' "$1" >&"$tty"; prompt '  输入 y 确认，回车取消：'; IFS= read -r answer <&"$tty" && [[ $answer == y ]]; }
+ui_init() {
+  strong= accent= dim= reset=
+  if [[ -t $tty && ${TERM:-dumb} != dumb && -z ${NO_COLOR+x} ]]; then
+    strong=$'\e[1m'; accent=$'\e[36m'; dim=$'\e[2m'; reset=$'\e[0m'
+  fi
+}
+ui_line() { printf '  %s\n' "$1" >&"$tty"; }
+ui_title() {
+  printf '\n  %s%sNATR%s  /  %s\n' "$strong" "$accent" "$reset" "$1" >&"$tty"
+  printf '  %s--------------------------------------%s\n' "$dim" "$reset" >&"$tty"
+}
+ui_option() { printf '  %s[%s]%s %s\n      %s%s%s\n' "$accent" "$1" "$reset" "$2" "$dim" "$3" "$reset" >&"$tty"; }
 lock() { exec 9>/run/lock/natr-panel-deploy.lock; flock -n 9 || fail '另一个 NATR 部署正在运行。'; }
 valid_host() { local label='[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?'; [[ ${#1} -le 253 && $1 =~ ^($label\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$ ]]; }
 check_native() {
@@ -94,28 +106,56 @@ case ${1:-$default} in
   *) usage >&2; exit 2 ;;
 esac
 { exec {tty}<>/dev/tty; } 2>/dev/null || fail '请在交互式 SSH 终端执行（远程传入命令时使用 ssh -t）。'
+ui_init
 if [[ $action == menu ]]; then
   while true; do
-    prompt $'\nNATR 管理\n'
-    show_status >&"$tty"
-    prompt $'\n1) 安装面板（支持清空重装）\n2) 更新面板\n3) 卸载面板（保留数据）\n4) 修改管理员账号和密码\n5) 管理 Caddy 域名\n0) 退出\n请选择：'
+    ui_title '面板管理'
+    status_info=$(show_status)
+    while IFS= read -r line; do ui_line "$line"; done <<< "$status_info"
+    printf '\n' >&"$tty"
+    if [[ -e $panel || -L $panel || -e $unit || -L $unit ]]; then
+      ui_option 2 '更新面板' '保留数据库和配置，不重启 Agent'
+      ui_option 4 '修改管理员凭据' '旧会话失效；保留两步验证'
+      ui_option 5 '调整面板域名' '适用于脚本管理的 Caddy 站点'
+      ui_option 3 '卸载面板' '停止面板，保留数据、配置和 Agent'
+    else
+      if [[ -e $state || -e ${config%/*} ]]; then
+        ui_option 1 '安装面板' '检测到旧数据；不会自动清空'
+      else
+        ui_option 1 '安装面板' '输入域名，配置 HTTPS'
+      fi
+    fi
+    printf '\n' >&"$tty"
+    ui_line '[0] 退出'
+    prompt '  选择编号：'
     IFS= read -r choice <&"$tty" || exit 0
     case $choice in
       1) next=install ;; 2) next=update ;; 3) next=uninstall ;;
-      4) next=reset-admin ;; 5) next=domain ;; 0) exit 0 ;;
-      *) echo '无效选项。'; continue ;;
+      4) next=reset-admin ;; 5) next=domain ;; 0|'') exit 0 ;;
+      *) ui_line '无效编号，请重试。'; continue ;;
     esac
-    bash "$self" "$next" <&"$tty" || echo '本次操作未完成，请查看上方提示。' >&2
+    if [[ $next == install && ( -e $panel || -L $panel || -e $unit || -L $unit ) ]]; then
+      ui_line '已有面板。保留数据请选 [2] 更新。'
+      continue
+    fi
+    bash "$self" "$next" <&"$tty" || ui_line '操作未完成，请查看上方提示。'
+    prompt '  按回车返回菜单。'
+    IFS= read -r _ <&"$tty" || exit 0
   done
 fi
 
 if [[ $action == install ]]; then
+  [[ ! -e $panel && ! -L $panel && ! -e $unit && ! -L $unit ]] || fail '检测到已有面板。请用 natr update 保留数据升级。'
   for cmd in curl sha256sum tar; do command -v "$cmd" >/dev/null || fail "缺少依赖：$cmd"; done
-  prompt '请输入面板域名（不带协议、端口或路径）：'
+  ui_title '新装面板'
+  ui_line "安装版本：$version"
+  ui_line '请先解析域名并放通 TCP 80/443。'
+  prompt '  面板域名（如 panel.example.com；留空退出）：'
   IFS= read -r host <&"$tty" || exit 1
   host=${host,,}
+  [[ -n $host ]] || exit 0
   valid_host "$host" || fail '域名格式有误。'
-  printf '正在为 %s 安装 NATR %s 和 Caddy HTTPS 入口。\n' "$host" "$version"
+  ui_line "下载并校验安装包：$host"
   work=$(mktemp -d)
   trap 'rm -rf -- "$work"' EXIT
   cd -- "$work"
@@ -187,6 +227,7 @@ if [[ $action == domain ]]; then
 fi
 
 if [[ $action == update ]]; then
+  ui_title '保留数据更新'
   [[ -f $config && ! -L $config ]] && grep -Fxq 'DB_PATH=/var/lib/natr/natr.db' "$config" || fail '仅支持标准安装的 SQLite 数据库。'
   command -v sqlite3 >/dev/null || fail '更新需要 sqlite3，请先安装该系统包。'
   systemctl is-active --quiet natr.service && healthy || fail '现役面板不健康，停止更新。'
@@ -196,7 +237,9 @@ if [[ $action == update ]]; then
   [[ $url == "https://github.com/$repo/releases/tag/$tag" && $tag =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail '无法确认最新正式发布。'
   if [[ $tag == "$current" ]]; then echo "已是最新版本 $tag。"; exit 0; fi
   if [[ $current =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && $(printf '%s\n' "$tag" "$current" | sort -V | tail -1) == "$current" ]]; then fail '不允许自动降级。'; fi
-  confirm "将升级到 $tag，短暂停止面板并备份 SQLite，不重启 Agent。" || exit 0
+  ui_line "版本：${current:-未记录} -> $tag"
+  confirm '保留配置，备份 SQLite 后短暂重启面板；不重启 Agent。' || exit 0
+  ui_line '下载并校验安装包；面板继续运行。'
   work=$(mktemp -d); trap 'rm -rf -- "$work"' EXIT; cd -- "$work"; fetch_bundle "$tag"
   [[ -s installer/manage.sh && -f $state/natr.db && ! -L $state/natr.db ]] || fail '安装包或 SQLite 文件不完整。'
   bash -n installer/manage.sh

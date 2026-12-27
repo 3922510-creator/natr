@@ -3,15 +3,15 @@ layout: home
 
 hero:
   name: NATR
-  text: 轻量多用户流量转发面板
-  tagline: 集中管理 Realm 转发节点，查看 TCP 与 UDP 流量，为用户分配隧道与配额。
+  text: 自托管 TCP / UDP 转发面板
+  tagline: 管理多入口转发、分段连通诊断和多用户流量配额。
+  image:
+    src: /natr-mark.svg
+    alt: NATR 标志
   actions:
     - theme: brand
       text: 快速上手
       link: /guide/getting-started
-    - theme: alt
-      text: 在线演示
-      link: https://3922510-creator.github.io/natr/demo/
     - theme: alt
       text: 界面预览
       link: /guide/preview
@@ -32,6 +32,6 @@ features:
     details: 通过节点侧 nftables（inet natr_kernel）按端口统计流量，支持单/双向计费模式、流量倍率与超额自动停用/重置恢复。切换计量表时，节点可补交未确认的计量回执，面板按回执去重。
   - title: 账号安全
     details: 账号只使用网页会话，最长 24 小时，可查看和退出登录设备。用户可自行启用动态验证码。管理员可按来源 IP 查询登录结果，并选择是否启用 Telegram 提醒。
-  - title: 两个面板容器
-    details: Go 后端使用 SQLite，前端由 Nginx 提供服务。同一版本内可单独更新前端，面板和节点镜像支持 Linux AMD64 / ARM64。新版节点将控制、转发和计费分开运行，启动 Realm 前核对程序摘要。
+  - title: 原生部署与升级
+    details: Debian / Ubuntu 可一键安装并配置 Caddy HTTPS。SSH 输入 natr 管理面板；原地更新保留 SQLite 数据和部署配置，不重启 Agent。
 ---

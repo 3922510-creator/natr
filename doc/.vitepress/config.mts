@@ -3,16 +3,16 @@ import { defineConfig } from "vitepress";
 export default defineConfig({
   lang: "zh-CN",
   title: "NATR",
-  description: "轻量多用户流量转发面板",
+  description: "自托管 TCP / UDP 转发、链路诊断与多用户流量配额",
   base: "/natr/",
   cleanUrls: true,
   lastUpdated: true,
-  head: [["link", { rel: "icon", type: "image/png", href: "/natr/logo.png" }]],
+  head: [["link", { rel: "icon", type: "image/svg+xml", href: "/natr/natr-mark.svg" }]],
   themeConfig: {
-    logo: "/logo.png",
+    logo: "/natr-mark.svg",
     nav: [
       { text: "指南", link: "/guide/getting-started" },
-      { text: "在线演示", link: "https://3922510-creator.github.io/natr/demo/" },
+      { text: "界面预览", link: "/guide/preview" },
       { text: "登录与接口权限", link: "/ai-skill" },
       { text: "更新日志", link: "/changelog" },
       { text: "下载", link: "https://github.com/3922510-creator/natr/releases" },
