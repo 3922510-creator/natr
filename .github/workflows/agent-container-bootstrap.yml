@@ -1,0 +1,85 @@
+name: Publish NATR Agent 0.1.9 container
+
+on:
+  push:
+    tags: [agent-container-bootstrap-0.1.9]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: natr-release
+  cancel-in-progress: false
+
+jobs:
+  publish-agent:
+    if: github.repository == '3922510-creator/natr' && github.ref == 'refs/tags/agent-container-bootstrap-0.1.9'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/3922510-creator/natr-agent
+      VERSION: '0.1.9'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify published release and reuse its exact binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 5823d983fd29929d10e57a0ad7642c46e89ff3b6
+          test "$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq '.tagName')" = "$VERSION"
+          cd go-agent/docker
+          gh release download "$VERSION" --repo "$GITHUB_REPOSITORY" --pattern natr-agent-amd64 --pattern natr-agent-arm64
+          sha256sum -c <<'SHA256'
+          e00a856f961354f6cba924ebcfedd84d2d3a802f11b62bb840be9693bad16a8f  natr-agent-amd64
+          e26349c433d5877aa73da7bd312c41141c84c136d478f4d3cce6a4bc360c410e  natr-agent-arm64
+          SHA256
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and scan Agent for both platforms
+        id: candidate
+        run: |
+          bash .github/scripts/build-candidate.sh "$IMAGE" \
+            --build-arg VERSION="$VERSION" \
+            --label org.opencontainers.image.source="https://github.com/$GITHUB_REPOSITORY" \
+            --label org.opencontainers.image.revision=5823d983fd29929d10e57a0ad7642c46e89ff3b6 \
+            ./go-agent/docker
+      - name: Smoke-test the Agent on both architectures
+        env:
+          DIGEST: ${{ steps.candidate.outputs.digest }}
+        run: |
+          set -euo pipefail
+          for arch in amd64 arm64; do
+            docker run --rm --platform "linux/$arch" --network none "$IMAGE@$DIGEST" -V | grep -F "natr-agent $VERSION (" | grep -F "linux/$arch)"
+          done
+      - name: Publish and verify both Agent tags
+        env:
+          DIGEST: ${{ steps.candidate.outputs.digest }}
+        run: |
+          set -euo pipefail
+          for tag in "$VERSION" latest; do
+            if info=$(docker buildx imagetools inspect "$IMAGE:$tag" 2>&1); then
+              existing=$(awk '$1=="Digest:" {print $2; exit}' <<<"$info")
+              test "$existing" = "$DIGEST" || { echo "Refusing to replace existing $tag ($existing)"; exit 1; }
+            elif ! grep -Eqi 'not found|manifest unknown|404' <<<"$info"; then
+              printf '%s\n' "$info" >&2
+              exit 1
+            fi
+          done
+          docker buildx imagetools create --tag "$IMAGE:$VERSION" --tag "$IMAGE:latest" "$IMAGE@$DIGEST"
+          for tag in "$VERSION" latest; do
+            info=$(docker buildx imagetools inspect "$IMAGE:$tag")
+            test "$(awk '$1=="Digest:" {print $2; exit}' <<<"$info")" = "$DIGEST"
+          done
+          printf 'Published `%s` (`%s`, `latest`) at `%s`; both architectures passed runtime smoke tests.\n' "$IMAGE" "$VERSION" "$DIGEST" >> "$GITHUB_STEP_SUMMARY"
