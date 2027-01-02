@@ -29,9 +29,9 @@ func (h *Handler) planForwardCombo(entries []int64, relayID int64, entryPort int
 	if err != nil || relay == nil || relay.Status != 1 {
 		return nil, newForwardActionDeniedError("中转节点不存在或未启用")
 	}
-	ip := comboRelayAddress(relay)
-	if ip == nil {
-		return nil, newForwardActionDeniedError("中转节点必须配置可达的 IP 地址")
+	host := comboRelayHost(relay)
+	if host == "" {
+		return nil, newForwardActionDeniedError("中转节点必须配置有效的 IP 地址或域名")
 	}
 	relayPort := h.pickCommonPort([]int64{relayID})
 	if relayPort <= 0 {
@@ -40,7 +40,9 @@ func (h *Handler) planForwardCombo(entries []int64, relayID int64, entryPort int
 	if err := h.validateForwardPortOnEntryNodes([]int64{relayID}, relayPort, 0); err != nil {
 		return nil, err
 	}
-	nextHop := net.JoinHostPort(ip.String(), strconv.Itoa(relayPort))
+	// Store the hostname, not a DNS answer from the panel. Realm resolves it
+	// on each ingress for new TCP connections and UDP sessions.
+	nextHop := net.JoinHostPort(host, strconv.Itoa(relayPort))
 	ports := make([]forwardPortRecord, 0, len(entries)+1)
 	for _, entry := range entries {
 		ports = append(ports, forwardPortRecord{NodeID: entry, Port: entryPort, InIP: inIP, NextHop: nextHop})
@@ -111,8 +113,17 @@ func comboPortPlan(ports []forwardPortRecord) ([]int64, forwardPortRecord, strin
 		nextHop = p.NextHop
 		entries = append(entries, p.NodeID)
 	}
-	host, port, err := parseTargetAddress(nextHop)
-	return entries, relay, host, err == nil && net.ParseIP(host) != nil && port == relay.Port && validComboNodes(entries, relay.NodeID)
+	host, ok := comboNextHopHost(nextHop, relay.Port)
+	return entries, relay, host, ok && validComboNodes(entries, relay.NodeID)
+}
+
+func comboNextHopHost(nextHop string, relayPort int) (string, bool) {
+	host, _, err := net.SplitHostPort(nextHop)
+	if err != nil || !validComboRelayHost(host) || relayPort < 1 || relayPort > 65535 ||
+		nextHop != net.JoinHostPort(host, strconv.Itoa(relayPort)) {
+		return "", false
+	}
+	return host, true
 }
 
 func isComboForward(ports []forwardPortRecord) bool {
@@ -134,16 +145,29 @@ func forwardDeployNodeIDs(ports []forwardPortRecord) []int64 {
 	return uniqueInt64s(append(ids, forwardPortNodeIDs(ports)...))
 }
 
-func comboRelayAddress(relay *nodeRecord) net.IP {
+func comboRelayHost(relay *nodeRecord) string {
 	if relay == nil {
-		return nil
+		return ""
 	}
-	ip := net.ParseIP(strings.TrimSpace(relay.ServerIPv4))
-	if ip == nil {
-		ip = net.ParseIP(strings.TrimSpace(relay.ServerIP))
+	if ip := net.ParseIP(strings.TrimSpace(relay.ServerIPv4)); ip != nil {
+		if ip.IsGlobalUnicast() {
+			return ip.String()
+		}
+		return ""
 	}
-	if ip == nil || !ip.IsGlobalUnicast() {
-		return nil
+	host := strings.TrimSpace(relay.ServerIP)
+	if !validComboRelayHost(host) {
+		return ""
 	}
-	return ip
+	if ip := net.ParseIP(host); ip != nil {
+		return ip.String()
+	}
+	return host
+}
+
+func validComboRelayHost(host string) bool {
+	if ip := net.ParseIP(host); ip != nil {
+		return ip.IsGlobalUnicast()
+	}
+	return isValidNodeHostname(host)
 }

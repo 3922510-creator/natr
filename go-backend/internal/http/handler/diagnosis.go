@@ -354,11 +354,11 @@ func (h *Handler) prepareTunnelDiagnosis(tunnelID, actorID int64, actorRole int)
 				return "", "", nil, err
 			}
 			for _, endpoint := range endpoints {
-				host, port, err := parseTargetAddress(endpoint.NextHop)
-				if err != nil || net.ParseIP(host) == nil || port != endpoint.Port {
+				host, ok := comboNextHopHost(endpoint.NextHop, endpoint.Port)
+				if !ok {
 					continue
 				}
-				items = append(items, comboEntryDiagnosisItem(entry, host, port, i, len(entries)))
+				items = append(items, comboEntryDiagnosisItem(entry, host, endpoint.Port, i, len(entries)))
 				ingress = append(ingress, forwardPortRecord{NodeID: entry, Port: endpoint.EntryPort, InIP: endpoint.EntryIP})
 				break
 			}
@@ -419,11 +419,18 @@ func (h *Handler) addComboDiagnosisIngress(tunnelID int64, items []diagnosisWork
 		}
 		address := addresses[item.fromNodeID]
 		host, _, err := net.SplitHostPort(address)
-		if err == nil && !net.ParseIP(host).Equal(net.ParseIP(item.targetIP)) {
+		if err == nil && !sameDiagnosisHost(host, item.targetIP) {
 			item.metadata["displayIngress"] = address
 		}
 	}
 	return nil
+}
+
+func sameDiagnosisHost(a, b string) bool {
+	if ip := net.ParseIP(a); ip != nil {
+		return ip.Equal(net.ParseIP(b))
+	}
+	return strings.EqualFold(strings.TrimSuffix(a, "."), strings.TrimSuffix(b, "."))
 }
 
 // Use the installed port plan rather than probing the final address from the entry.
@@ -438,9 +445,8 @@ func comboDiagnosisItems(ports []forwardPortRecord, targets []diagnosisTarget) (
 	}
 	for _, target := range targets {
 		metadata := map[string]interface{}{"hopKind": "exit"}
-		// The configured landing can be shown, except when it repeats the private IX address.
-		landingIP := net.ParseIP(target.IP)
-		if !strings.EqualFold(strings.TrimSuffix(target.IP, "."), strings.TrimSuffix(host, ".")) && (landingIP == nil || !landingIP.Equal(net.ParseIP(host))) {
+		// The configured landing can be shown, except when it repeats the private relay host.
+		if !sameDiagnosisHost(target.IP, host) {
 			metadata["displayTarget"] = target.IP
 		}
 		items = append(items, diagnosisWorkItem{
