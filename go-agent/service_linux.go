@@ -12,9 +12,9 @@ import (
 	"strconv"
 	"syscall"
 
+	"golang.org/x/sys/unix"
 	"natr-agent/internal/agent"
 	"natr-agent/internal/kernel"
-	"golang.org/x/sys/unix"
 )
 
 const serviceDir = "/etc/natr-agent"

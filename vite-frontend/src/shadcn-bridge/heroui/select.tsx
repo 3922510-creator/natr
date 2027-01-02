@@ -112,7 +112,7 @@ export function Select<T>({
       <DropdownMenu>
         <DropdownMenuTrigger asChild disabled={isDisabled}>
           <button
-            aria-invalid={isInvalid || undefined}
+            aria-describedby={isInvalid && errorMessage ? `${id}-error` : undefined}
             aria-label={label ? undefined : ariaLabel}
             className={cn(
               "group flex w-full min-w-0 touch-manipulation items-center gap-2 rounded-lg border border-input bg-background px-3 text-left text-foreground transition-[border-color,box-shadow] focus:outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-60",

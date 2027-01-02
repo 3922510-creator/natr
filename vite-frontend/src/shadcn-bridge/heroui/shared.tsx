@@ -40,7 +40,7 @@ export function FieldContainer({
         <p className="text-xs text-default-500">{description}</p>
       ) : null}
       {isInvalid && errorMessage ? (
-        <p className="text-xs text-danger">{errorMessage}</p>
+        <p id={`${id}-error`} className="text-xs text-danger">{errorMessage}</p>
       ) : null}
     </div>
   );

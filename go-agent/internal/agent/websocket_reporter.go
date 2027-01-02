@@ -21,7 +21,6 @@ import (
 	"sync"
 	"time"
 
-	"natr-agent/internal/crypto"
 	"github.com/gorilla/websocket"
 	"github.com/shirou/gopsutil/v3/cpu"
 	"github.com/shirou/gopsutil/v3/disk"
@@ -29,6 +28,7 @@ import (
 	"github.com/shirou/gopsutil/v3/load"
 	"github.com/shirou/gopsutil/v3/mem"
 	psnet "github.com/shirou/gopsutil/v3/net"
+	"natr-agent/internal/crypto"
 )
 
 // SystemInfo 系统信息结构体
